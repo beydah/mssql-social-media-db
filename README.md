@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/assets/banner.svg" alt="mssql-social-media-db" width="100%" />
+</p>
+
 # 📱 Social Media Database Template
 
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
