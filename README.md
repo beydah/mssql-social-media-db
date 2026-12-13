@@ -4,164 +4,180 @@
 [![Database](https://img.shields.io/badge/Database-SQL%20Server-red?style=flat-square)](https://www.microsoft.com/en-us/sql-server)
 [![Status](https://img.shields.io/badge/Status-Active-blue?style=flat-square)](https://github.com/beydah/Social-Media-Database)
 
-> **A comprehensive, enterprise-grade relational database architecture designed for scalable social networking platforms.** 
+> A complete SQL Server schema for a social networking product, with a one-command Docker setup, version-controlled SQL sources, Mermaid ERDs and forward migrations.
 
-This project provides a robust **Data Layer** foundation for developers building social media applications similar to Twitter, Instagram, or LinkedIn. It features a fully normalized schema, pre-built business logic via stored procedures, and a clear modernization roadmap.
-
----
-
-## 📖 Table of Contents
-- [Introduction](#-introduction)
-- [Key Features](#-key-features)
-- [Database Architecture](#-database-architecture)
-- [Modernization & Best Practices](#-modernization--best-practices)
-- [Getting Started](#-getting-started)
-- [Usage & Integration](#-usage--integration)
-- [Roadmap](#-roadmap)
-- [Contributing](#-contributing)
-- [License](#-license)
+This repository is a **data-layer starter kit** for apps similar to Instagram, X or LinkedIn. It contains the original 25-table schema, a demo data set, the extracted SQL source, eight migrations that expand and repair the schema, and documentation generated from the live database.
 
 ---
 
-## 🚀 Introduction
+## 🚀 Quick Start (Docker)
 
-Building a social media platform requires a solid data foundation to handle complex relationships, high-volume content, and user interactions. This template offers a production-ready SQL Server schema that handles:
-*   Complex User Relationships (Follow/Block/Mute)
-*   Content Hierarchies (Posts, Threads, Comments)
-*   Interaction Tracking (Likes, Views, Shares)
-*   Administrative Controls (Reports, Logs, Moderation)
+**Prerequisites:** Docker Desktop with Docker Compose v2 and at least 2 GB of free memory.
 
-It is designed to be **backend-agnostic**, meaning you can connect it to **Node.js, .NET, Python, Go**, or any other technology stack.
+```powershell
+git clone https://github.com/beydah/Social-Media-Database.git
+cd Social-Media-Database
+./scripts/restore.ps1        # Windows PowerShell
+```
 
----
-
-## ✨ Key Features
-
-### 👤 User Management
-*   **Detailed Profiles:** Bio, Website, Location, Avatar/Banner headers.
-*   **Privacy & Settings:** Granular control over account visibility and notifications.
-*   **Security Logs:** Tracking login history and device information.
-
-### 🌐 Social Graph
-*   **Follow System:** Unidirectional (Twitter-style) or Bidirectional (Facebook-style) relationships.
-*   **Blocking Logic:** Robust blocking system that prevents interaction at the database level.
-*   **Recommendations:** Built-in logic to suggest users based on mutual connections.
-
-### 📝 Content Engine
-*   **Rich Media Support:** Schema supports posts with text, images, and video metadata.
-*   **Threaded Comments:** Infinite depth commenting system.
-*   **Hashtags & Trends:** Many-to-many relationship design for high-performance trending topic queries.
-
-### 🛡️ Administration
-*   **Reporting System:** Users can report content or other users with specific reasons.
-*   **Moderation Queue:** Dedicated tables for reviewing reported items.
-
----
-
-## 🏗️ Database Architecture
-
-The project utilizes **Microsoft SQL Server** features to ensure data integrity and performance.
-
-### Core Tables
-*   `dbo.Customer` - The central user identity table.
-*   `dbo.Content` - Stores all posts and media metadata.
-*   `dbo.Follow` / `dbo.Request` - Manages the social graph.
-*   `dbo.Notification` - Asynchronous event tracking.
-
-### Stored Procedures (Business Logic)
-The database includes 25+ Stored Procedures to encapsulate complex operations, ensuring that business rules (like "Creating a Post triggers a Notification") are enforced at the data layer.
-*   `CREATE_POST`: Inserts content and updates user stats atomically.
-*   `CREATE_FOLLOW`: Handles the logic of public vs. private profile requests.
-
----
-
-## 💡 Modernization & Best Practices
-
-⚠️ **Architectural Note:** While this template offers a complete "Monolithic Database" solution, modern high-scale applications often distribute responsibilities.
-
-We recommend the following adaptations for a **Microservices** or **Cloud-Native** architecture:
-
-| Feature                | Template Implementation     | Recommended Modern Approach                                                  |
-| :--------------------- | :-------------------------- | :--------------------------------------------------------------------------- |
-| **Session Management** | `dbo.Cookies` Table         | **Redis / Memcached** (In-Memory Key-Value Store) for speed and security.    |
-| **Feed Generation**    | SQL Queries (`SELECT_MAIN`) | **Fan-out-on-write** + NoSQL (Cassandra/DynamoDB) for instant feed loading.  |
-| **Media Storage**      | `dbo.Content` (Metadata)    | **Object Storage** (AWS S3, Azure Blob, MinIO). Store only the URL in SQL.   |
-| **Analytics**          | `dbo.Analytics` Table       | **Data Warehouse** (Snowflake, ClickHouse) or ELK Stack for log aggregation. |
-
----
-
-## 🏁 Getting Started
-
-### Prerequisites
-*   **Microsoft SQL Server** (2019 or newer)
-*   **SSMS** (SQL Server Management Studio) or **Azure Data Studio**
-
-### Installation
-1.  **Clone the Repository**
-    ```bash
-    git clone https://github.com/beydah/Social-Media-Database.git
-    ```
-2.  **Restore the Database**
-    *   Navigate to the `DATABASES/` folder.
-    *   Open SSMS and connect to your SQL Server instance.
-    *   Right-click `Databases` > `Restore Database...`
-    *   Select `Device` -> `...` -> `Add` -> Select `BasicMedia_DB.bak`.
-    *   Click `OK` to restore.
-
-*See [INSTALLATION.md](DOCUMENTS/INSTALLATION.md) for detailed instructions.*
-
----
-
-## 💻 Usage & Integration
-
-You can connect to this database using any ORM or Database Client.
-
-### 🟢 Node.js (Prisma ORM)
 ```bash
-# 1. Initialize Prisma
-npx prisma init
+# macOS / Linux
+./scripts/restore.sh
+```
 
-# 2. Configure .env
-DATABASE_URL="sqlserver://localhost:1433;database=BasicMedia_DB;user=sa;password=your_password;encrypt=true"
+The script creates `.env` with a generated SA password, starts SQL Server 2022, creates `SocialMediaDB`, loads the schema and demo data, applies all migrations, and verifies the result.
 
-# 3. Pull Schema
+| Setting | Value |
+| :--- | :--- |
+| Server | `localhost,1433` (change with `MSSQL_PORT` in `.env`) |
+| Database | `SocialMediaDB` |
+| User | `sa` |
+| Password | `MSSQL_SA_PASSWORD` in `.env` |
+
+Then connect with SSMS, Azure Data Studio, DBeaver or your application. See [INSTALLATION.md](DOCUMENTS/INSTALLATION.md) for manual setup and troubleshooting.
+
+---
+
+## 📦 What Is Inside
+
+| Item | Details |
+| :--- | :--- |
+| Base schema | 25 application tables, 248 columns, 54 foreign keys, 13 unique constraints |
+| After migrations | 35 application tables, 316 columns, 74 foreign keys, 74 additional nonclustered indexes |
+| Demo data | 560 customers from `EduMedia_DB` plus minimal reference rows |
+| Stored procedures | `dbo.Create_User` (repaired by migration 007) and 7 SSMS diagram helpers |
+| SQL source | `DATABASES/sql/` — create, schema, programmable objects, seed |
+| Migrations | `MIGRATIONS/` — bookmarks, stories, polls, mentions, media variants, indexes, two repairs |
+| Diagrams | Full Mermaid ERD and relationship-only overview in `DIAGRAMS/` |
+| Documentation | Installation, features, usage and a generated database reference |
+
+### Repository layout
+
+```text
+DATABASES/
+  *.bak                  original backups (see the warning below)
+  sql/                   version-controlled schema and seed scripts
+DOCUMENTS/
+  DATABASE.md            generated table/column/relationship reference
+  FEATURES.md            feature map, limitations, modernization notes
+  INSTALLATION.md        Docker, SSMS and manual setup
+  USAGE.md               connection strings, ORMs and common queries
+DIAGRAMS/
+  ERD.md                 full Mermaid ERD
+  ERD-overview.md        relationship-only map
+  *.pdf                  original SSMS / Excel diagrams
+MIGRATIONS/              eight forward, idempotent migrations
+scripts/                 restore.ps1 and restore.sh
+docker-compose.yml       SQL Server 2022 service + healthcheck
+.env.example             connection settings template
+```
+
+---
+
+## 🏗️ Database at a Glance
+
+The schema is centered on `dbo.Customer` and `dbo.Content`:
+
+- **Identity & social graph:** `Customer`, `Settings`, `Follow`, `Request`, `Blocking`, `Location`, `Language`
+- **Content & engagement:** `Content`, `Comment`, `Liked`, `Hashtag`, `Hashtag_Category`, `Notification`
+- **Messaging:** `Conversation`, `Message`
+- **Moderation:** `Report`, `Report_Type`
+- **Recommendations:** `Algorithm`, `Analytics`, `Recommendation_Content`, `Recommendation_User`
+- **Advertising & audit:** `AD`, `Cookies`, `User_Logs`
+
+Open the [full ERD](DIAGRAMS/ERD.md) or the [overview](DIAGRAMS/ERD-overview.md). A complete column reference lives in [DATABASE.md](DOCUMENTS/DATABASE.md).
+
+### Added by migrations
+
+| Migration | Adds |
+| :--- | :--- |
+| `001_bookmarks.sql` | Saved posts and collections |
+| `002_stories.sql` | 24-hour stories and seen state |
+| `003_polls.sql` | Polls, options and votes |
+| `004_mentions.sql` | `@mentions` in posts, comments and messages |
+| `005_media_variants.sql` | Media assets and renditions (thumbnail, small, medium, large) |
+| `006_indexes.sql` | Indexes for feeds, messaging, moderation and every FK |
+| `007_fix_create_user.sql` | Fixes the broken registration procedure |
+| `008_fix_report_type_default.sql` | Replaces an invalid `time` default |
+
+Migrations are idempotent, forward-only and safe to re-run. See [MIGRATIONS/README.md](MIGRATIONS/README.md).
+
+---
+
+## 🗄️ About the `.bak` Files
+
+| Backup | Size | Status |
+| :--- | ---: | :--- |
+| `BasicMedia_DB.bak` | 3.1 MB | ❌ **Cannot be restored.** The media set declares two families but only one file is published; SQL Server raises error 3132. Use `DATABASES/sql/` instead. |
+| `AdvancedMedia_DB.bak` | 6.4 MB | ✅ Restores. Source of the extracted schema and `Create_User`. |
+| `EduMedia_DB.bak` | 7.1 MB | ✅ Restores. Source of the 560 demo customers. |
+
+The SQL scripts are the recommended path: they are readable, diffable and do not depend on backup media. See [DATABASES/sql/README.md](DATABASES/sql/README.md).
+
+---
+
+## 💻 Connect and Use
+
+```text
+Server=localhost,1433;Database=SocialMediaDB;User Id=sa;Password=<from .env>;TrustServerCertificate=True;Encrypt=True
+```
+
+```bash
+# Prisma: introspect the existing schema
 npx prisma db pull
+
+# EF Core: scaffold a DbContext
+dotnet ef dbcontext scaffold "Server=localhost,1433;Database=SocialMediaDB;User Id=sa;Password=<from .env>;TrustServerCertificate=True;" Microsoft.EntityFrameworkCore.SqlServer -o Models
 ```
 
-### 🟣 .NET Core (Entity Framework)
-```bash
-# Scaffold the context from the existing DB
-dotnet ef dbcontext scaffold "Server=.;Database=BasicMedia_DB;Trusted_Connection=True;" Microsoft.EntityFrameworkCore.SqlServer -o Models
-```
+More examples, including Node.js and common feed/moderation queries, are in [USAGE.md](DOCUMENTS/USAGE.md).
 
-*See [USAGE.md](DOCUMENTS/USAGE.md) for more examples.*
+---
+
+## 💡 Modernization Notes
+
+The schema is intentionally monolithic and complete. For high-scale systems, split these responsibilities:
+
+| Area | Current implementation | Modern alternative |
+| :--- | :--- | :--- |
+| Sessions | `Cookies` table | Redis or another in-memory store |
+| Feed | SQL queries over `Content` / `Follow` | Fan-out on write + cache / NoSQL feed |
+| Media | URLs in `Content` | S3, Azure Blob or MinIO; keep metadata in SQL |
+| Analytics | `Analytics` table | ClickHouse, Snowflake or a warehouse |
+| Chat | `Message` table | Dedicated messaging store for very high volume |
+| Payments | Card fields in `AD` | ❌ Remove them; use a payment provider token |
+
+`DOCUMENTS/DATABASE.md` lists the concrete schema issues to fix before production, including plaintext password storage, the `int` phone column, strict `Location` constraints and missing counter maintenance.
 
 ---
 
 ## 🗺️ Roadmap
-*   [ ] **Docker Support:** Add `docker-compose.yml` for instant setup.
-*   [ ] **API Layer:** Release a reference API implementation (NestJS & .NET).
-*   [ ] **Migration Scripts:** Convert `.bak` files to version-controlled `.sql` migration scripts.
-*   [ ] **Graph DB Export:** Script to export social graph to Neo4j.
+
+- [x] Docker Compose setup with healthcheck
+- [x] SQL source extracted from the backups
+- [x] Mermaid ERD and database reference
+- [x] Forward migrations for bookmarks, stories, polls, mentions and media
+- [x] Index pass covering every foreign key
+- [ ] Reference API (NestJS / .NET)
+- [ ] Integration tests for `Create_User` and the migrations
+- [ ] Social graph export to Neo4j
 
 ---
 
 ## 🤝 Contributing
 
-We welcome contributions from the community!
-1.  Fork the Project.
-2.  Create your Feature Branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your Changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the Branch (`git push origin feature/AmazingFeature`).
-5.  Open a Pull Request.
+1. Fork the project.
+2. Create a feature branch (`git checkout -b feature/AmazingFeature`).
+3. Commit your changes.
+4. Push the branch and open a pull request.
 
-Please review our [Code of Conduct](CODE_OF_CONDUCT.md) before contributing.
+Please read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) first.
 
 ---
 
 ## 📄 License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+Distributed under the MIT License. See [LICENSE](LICENSE).
 
 ---
 

@@ -1,0 +1,7 @@
+# Local secrets and container state
+.env
+
+# Logs and editor files
+*.log
+.DS_Store
+Thumbs.db
