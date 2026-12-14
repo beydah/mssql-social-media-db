@@ -1,5 +1,6 @@
 -- Social Media Database - programmable objects
--- The application stored procedure plus the diagram-helper objects from the backup.
+-- The application stored procedure. The SSMS diagram helpers in the original backup
+-- are tooling, not application schema, so they are not installed from this file.
 -- Source: AdvancedMedia_DB.bak (SQL Server 2022), scripted 2026-12-13.
 
 SET ANSI_NULLS ON

@@ -1,12 +1,9 @@
 # Entity Relationship Diagram
 
-Complete Mermaid ERD generated from the SQL Server 2022 schema after migrations 001-008
-on 2026-12-13. It covers all 35 application tables, 316 columns
-and 74 foreign keys. The SSMS helper table `sysdiagrams` is excluded.
+Complete Mermaid ERD generated from the SQL Server 2022 schema after migrations `000`-`013`. It covers 35 application tables, 313 columns and 74 foreign keys. The migration ledger and the SSMS helper table are excluded.
 
-- `PK` primary key, `FK` foreign key, `UK` unique key.
-- `||--o{` means a nullable relationship (zero or more rows); `||--|{` means a required one.
-- A relationship-only overview is in [ERD-overview.md](ERD-overview.md).
+`PK` primary key, `FK` foreign key, `UK` unique key. `||--o{` is a nullable relationship; `||--|{` is required.
+A relationship-only overview is in [erd-overview.md](erd-overview.md).
 
 ```mermaid
 erDiagram
@@ -25,17 +22,14 @@ erDiagram
         tinyint Target_Hashtag_Category_ID FK
         int Impressions
         int View_Count
-        smallint Clikcs
-        smallint Conversions
+        int Clicks
+        int Conversions
         money Budget
         money Spend_Budget
         bit Payment_Status
-        int Card_Number
-        date Card_Expiration_Date
-        varchar Card_Fullname
-        tinyint Card_CVC
         smalldatetime Publish_Date
         smalldatetime End_Date
+        varchar Payment_Token
     }
 
     Algorithm {
@@ -55,10 +49,10 @@ erDiagram
         int ID PK
         int User_ID FK
         int Most_Pop_Content_ID FK
-        smallint Daily_New_Follower_Num
-        tinyint Dailty_Content_Num
+        int Daily_New_Follower_Num
+        int Daily_Content_Num
         int Daily_Like_Num
-        smallint Daily_Comment_Num
+        int Daily_Comment_Num
         tinyint AD_Effectiveness
         tinyint User_Loyality
         smalldatetime Analysis_Date
@@ -82,8 +76,8 @@ erDiagram
 
     Bookmark {
         int ID PK
-        int User_ID FK
-        int Content_ID FK
+        int User_ID FK, UK
+        int Content_ID FK, UK
         int Collection_ID FK
         varchar Note
         smalldatetime Created_At
@@ -91,7 +85,7 @@ erDiagram
 
     Bookmark_Collection {
         int ID PK
-        int User_ID FK
+        int User_ID FK, UK
         varchar Name UK
         smalldatetime Created_At
     }
@@ -162,7 +156,7 @@ erDiagram
         varchar Username UK
         varchar Password
         varchar Email UK
-        int Phone UK
+        varchar Phone UK
         varchar Name
         varchar Surname
         smalldatetime Birthday
@@ -229,7 +223,7 @@ erDiagram
         smallint ID PK
         varchar Continent UK
         varchar Country UK
-        varchar City
+        varchar City UK
         tinyint GMT_Difference
     }
 
@@ -251,7 +245,7 @@ erDiagram
 
     Media_Variant {
         int ID PK
-        int Media_ID FK
+        int Media_ID FK, UK
         varchar Variant UK
         varchar Format UK
         varchar URL
@@ -288,7 +282,7 @@ erDiagram
     }
 
     Notification {
-        smallint ID PK
+        int ID PK
         int User_ID FK
         varchar Content_Type
         varchar Shorted_Content_URL
@@ -302,7 +296,7 @@ erDiagram
 
     Poll {
         int ID PK
-        int Content_ID FK
+        int Content_ID FK, UK
         int User_ID FK
         varchar Question
         bit Is_Multiple_Choice
@@ -312,7 +306,7 @@ erDiagram
 
     Poll_Option {
         int ID PK
-        int Poll_ID FK
+        int Poll_ID FK, UK
         varchar Option_Text UK
         tinyint Display_Order
         int Vote_Count
@@ -321,8 +315,8 @@ erDiagram
     Poll_Vote {
         int ID PK
         int Poll_ID FK
-        int Option_ID FK
-        int User_ID FK
+        int Option_ID FK, UK
+        int User_ID FK, UK
         smalldatetime Created_At
     }
 
@@ -371,14 +365,14 @@ erDiagram
     Request {
         int ID PK
         int Sender_User_ID FK
-        int Recevier_User_ID FK
+        int Receiver_User_ID FK
         bit Request_Status
         smalldatetime Request_Date
     }
 
     Settings {
         int ID PK
-        int User_ID FK
+        int User_ID FK, UK
         bit Selected_Account_Type
         bit Selected_Themes
         tinyint Selected_Language_ID FK
@@ -403,8 +397,8 @@ erDiagram
 
     Story_View {
         int ID PK
-        int Story_ID FK
-        int Viewer_ID FK
+        int Story_ID FK, UK
+        int Viewer_ID FK, UK
         smalldatetime Viewed_At
     }
 
@@ -414,7 +408,7 @@ erDiagram
         smalldatetime Event_Time
         int User_ID FK
         varchar IP_Address
-        varchar Operaeting_System
+        varchar Operating_System
         varchar Device_Information
         varchar User_Browser
         smallint Login_Location_ID FK
@@ -437,21 +431,21 @@ erDiagram
     Customer ||--|{ Algorithm : "User_ID"
     Content ||--o{ Analytics : "Most_Pop_Content_ID"
     Customer ||--|{ Analytics : "User_ID"
+    Blocking_Reason ||--|{ Blocking : "Blocking_Reason_ID"
     Customer ||--|{ Blocking : "Blocked_User_ID"
     Customer ||--|{ Blocking : "Blocking_User_ID"
-    Blocking_Reason ||--|{ Blocking : "Blocking_Reason_ID"
     Bookmark_Collection ||--o{ Bookmark : "Collection_ID"
     Content ||--|{ Bookmark : "Content_ID"
     Customer ||--|{ Bookmark : "User_ID"
     Customer ||--|{ Bookmark_Collection : "User_ID"
     Content ||--o{ Comment : "Content_ID"
     Customer ||--|{ Comment : "User_ID"
-    Location ||--o{ Content : "Location_ID"
     Customer ||--|{ Content : "User_ID"
-    Message ||--|{ Conversation : "Last_Message_ID"
+    Location ||--o{ Content : "Location_ID"
     Customer ||--|{ Conversation : "Last_Message_Sender_User_ID"
     Customer ||--|{ Conversation : "North_User_ID"
     Customer ||--|{ Conversation : "South_User_ID"
+    Message ||--|{ Conversation : "Last_Message_ID"
     Customer ||--|{ Cookies : "User_ID"
     Location ||--o{ Customer : "Location_ID"
     Customer ||--o{ Follow : "Follower_User_ID"
@@ -468,41 +462,41 @@ erDiagram
     Content ||--o{ Mention : "Content_ID"
     Customer ||--|{ Mention : "Mentioned_User_ID"
     Message ||--o{ Mention : "Message_ID"
-    Location ||--o{ Message : "Location_ID"
+    Conversation ||--o{ Message : "Conversation_ID"
     Customer ||--|{ Message : "Recipient_User_ID"
     Customer ||--o{ Message : "Sender_User_ID"
-    Conversation ||--o{ Message : "Conversation_ID"
+    Location ||--o{ Message : "Location_ID"
     Content ||--o{ Notification : "Related_Content_ID"
     Customer ||--o{ Notification : "Related_User_ID"
-    Message ||--o{ Notification : "Related_Message_ID"
     Customer ||--|{ Notification : "User_ID"
+    Message ||--o{ Notification : "Related_Message_ID"
     Content ||--o{ Poll : "Content_ID"
     Customer ||--|{ Poll : "User_ID"
     Poll ||--|{ Poll_Option : "Poll_ID"
     Customer ||--|{ Poll_Vote : "User_ID"
-    Poll_Option ||--|{ Poll_Vote : "Option_ID"
     Poll ||--|{ Poll_Vote : "Poll_ID"
+    Poll_Option ||--|{ Poll_Vote : "Option_ID"
     Algorithm ||--|{ Recommendation_Content : "Algorithm_ID"
     Content ||--|{ Recommendation_Content : "Recommendation_Content_ID"
     Customer ||--|{ Recommendation_Content : "User_ID"
     Algorithm ||--|{ Recommendation_User : "Algorithm_ID"
     Customer ||--|{ Recommendation_User : "Recommendation_User_ID"
     Customer ||--|{ Recommendation_User : "User_ID"
-    Customer ||--o{ Report : "Related_User_ID"
-    Content ||--o{ Report : "Related_Content_ID"
-    Message ||--o{ Report : "Related_Message_ID"
     Comment ||--o{ Report : "Related_Comment_ID"
-    Hashtag ||--o{ Report : "Related_Hashtag_ID"
-    Report_Type ||--|{ Report : "Report_Type_ID"
+    Content ||--o{ Report : "Related_Content_ID"
+    Customer ||--o{ Report : "Related_User_ID"
     Customer ||--|{ Report : "Reporter_User_ID"
-    Customer ||--o{ Request : "Recevier_User_ID"
+    Hashtag ||--o{ Report : "Related_Hashtag_ID"
+    Message ||--o{ Report : "Related_Message_ID"
+    Report_Type ||--|{ Report : "Report_Type_ID"
+    Customer ||--o{ Request : "Receiver_User_ID"
     Customer ||--o{ Request : "Sender_User_ID"
+    Customer ||--|{ Settings : "User_ID"
     Language ||--|{ Settings : "Selected_Language_ID"
     Location ||--o{ Settings : "Selected_Location_ID"
-    Customer ||--|{ Settings : "User_ID"
     Customer ||--|{ Story : "User_ID"
     Customer ||--|{ Story_View : "Viewer_ID"
     Story ||--|{ Story_View : "Story_ID"
-    Location ||--|{ User_Logs : "Login_Location_ID"
     Customer ||--|{ User_Logs : "User_ID"
+    Location ||--|{ User_Logs : "Login_Location_ID"
 ```

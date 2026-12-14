@@ -1,7 +1,17 @@
 # Local secrets and container state
 .env
 
+# Generated backups (the originals live in database/backups)
+/SocialMediaDB*.bak
+/*.bak
+
+# Python bytecode from the docs scripts
+__pycache__/
+*.pyc
+
 # Logs and editor files
 *.log
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

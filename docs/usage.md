@@ -1,12 +1,12 @@
-# 💻 Developer Usage & Integration
+# Developer Usage and Integration
 
 The database is a normal SQL Server schema, so any client that speaks T-SQL works:
 Prisma, EF Core, Dapper, node-mssql, pyodbc, Go `database/sql`, and so on.
 
 ## Connection settings
 
-Start the stack with `./scripts/restore.ps1` (or `restore.sh`) and read the password
-from `.env`.
+Start the stack with `./scripts/setup.ps1` (or `setup.sh`) and read the password from
+`.env`.
 
 ```text
 Server=localhost,1433;Database=SocialMediaDB;User Id=sa;Password=<from .env>;TrustServerCertificate=True;Encrypt=True
@@ -15,15 +15,34 @@ Server=localhost,1433;Database=SocialMediaDB;User Id=sa;Password=<from .env>;Tru
 For a locally installed SQL Server, replace the server with `localhost` or
 `localhost\SQLEXPRESS` and use Windows authentication if configured.
 
-> **Do not ship `sa`.** For anything beyond local development create a dedicated login:
+> **Do not ship `sa`.** Create one login per application and add it to the roles it
+> needs. See [Security roles](#security-roles).
+
+---
+
+## Security roles
+
+`database/security/roles.sql` creates three database roles:
+
+| Role | Grants | Use it for |
+| :--- | :--- | :--- |
+| `smdb_reader` | `SELECT` on schema `dbo` | Reporting, read-only APIs |
+| `smdb_writer` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` on schema `dbo` | Application writes |
+| `smdb_executor` | `EXECUTE` on schema `dbo` | Calling `Create_User` and other procedures |
+
+Create an application login and add it to the roles it needs:
 
 ```sql
-CREATE LOGIN app_user WITH PASSWORD = '<strong-password>';
-CREATE USER app_user FOR LOGIN app_user;
-ALTER ROLE db_datareader ADD MEMBER app_user;
-ALTER ROLE db_datawriter ADD MEMBER app_user;
-GRANT EXECUTE ON dbo.Create_User TO app_user;
+CREATE LOGIN social_app WITH PASSWORD = '<strong-password>';
+USE SocialMediaDB;
+CREATE USER social_app FOR LOGIN social_app;
+ALTER ROLE smdb_reader ADD MEMBER social_app;
+ALTER ROLE smdb_writer ADD MEMBER social_app;
+ALTER ROLE smdb_executor ADD MEMBER social_app;
 ```
+
+Applications may read `dbo.Schema_Migrations` but cannot modify it. The migration runner
+uses `sa` or another sysadmin login; the application login does not need DDL rights.
 
 ---
 
@@ -197,12 +216,15 @@ ORDER BY v.Variant, v.Format;
 ### Bookmark a post
 
 ```sql
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.Bookmark
+    WHERE User_ID = @userId AND Content_ID = @contentId
+)
 INSERT dbo.Bookmark (User_ID, Content_ID, Collection_ID, Note)
 VALUES (@userId, @contentId, @collectionId, NULL);
 ```
 
-The unique constraint on `(User_ID, Content_ID)` makes this idempotent when wrapped in
-`IF NOT EXISTS`.
+The unique constraint on `(User_ID, Content_ID)` makes the insert safe even under a race.
 
 ### Create a poll with options
 
@@ -249,7 +271,7 @@ EXEC dbo.Create_User
   @Customer_Username = 'ada',
   @Customer_Password = '<argon2id-hash>',
   @Customer_Email = 'ada@example.com',
-  @Customer_Phone = 1234567890,
+  @Customer_Phone = '+905551112233',
   @Customer_Name = 'Ada',
   @Customer_Surname = 'Lovelace',
   @Customer_Birthday = '1990-01-01',
@@ -265,22 +287,29 @@ EXEC dbo.Create_User
   @Algorithm_Description = 'Default ranking';
 ```
 
+`Customer.Phone` is `varchar(20)` with a format check: digits and `+` only, 7-20
+characters. Pass E.164 values such as `+905551112233`.
+
 ---
 
 ## Migrations
 
-`scripts/restore.ps1` and `scripts/restore.sh` apply all migrations automatically.
+`scripts/setup.ps1` and `scripts/setup.sh` apply all migrations automatically. They
+record each file in `dbo.Schema_Migrations` with a SHA-256 checksum and refuse to
+re-apply a file whose contents changed.
 
 Manually against a running container:
 
 ```bash
 docker exec -i social-media-db /opt/mssql-tools18/bin/sqlcmd \
   -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -x -d SocialMediaDB \
-  -i /var/opt/mssql/restore/migrations/MIGRATIONS/001_bookmarks.sql
+  -i /var/opt/mssql/restore/migrations/001_bookmarks.sql
 ```
 
-Apply files in numeric order. They are idempotent, so a retry is safe. See
-[MIGRATIONS/README.md](../MIGRATIONS/README.md).
+Apply files in numeric order. They are idempotent, so a retry is safe. If you run them
+by hand, the checksums are not recorded; the next setup run will apply them again and
+record them. See [migrations.md](migrations.md) and
+[database/migrations/README.md](../database/migrations/README.md).
 
 ---
 
@@ -296,6 +325,13 @@ docker exec social-media-db /opt/mssql-tools18/bin/sqlcmd \
 docker cp social-media-db:/var/opt/mssql/backup/SocialMediaDB.bak .
 ```
 
+The container needs the backup folder first:
+
+```bash
+docker exec -u 0 social-media-db mkdir -p /var/opt/mssql/backup
+docker exec -u 0 social-media-db chown mssql /var/opt/mssql/backup
+```
+
 Restore it into a fresh database:
 
 ```sql
@@ -306,7 +342,8 @@ WITH MOVE 'SocialMediaDB' TO '/var/opt/mssql/data/SocialMediaDB_Restored.mdf',
      RECOVERY;
 ```
 
-Copy a host backup into the container first with `docker cp`.
+Copy a host backup into the container first with `docker cp`. More operations:
+[operations.md](operations.md).
 
 ---
 
@@ -314,7 +351,12 @@ Copy a host backup into the container first with `docker cp`.
 
 ```bash
 docker compose down -v
-./scripts/restore.ps1
+./scripts/setup.ps1
+```
+
+```bash
+docker compose down -v
+./scripts/setup.sh
 ```
 
 This deletes the volume and rebuilds 35 tables, 560 customers and all migrations.
@@ -323,7 +365,8 @@ This deletes the volume and rebuilds 35 tables, 560 customers and all migrations
 
 ## Next steps
 
-- [INSTALLATION.md](INSTALLATION.md) — Docker, SSMS and manual setup
-- [DATABASE.md](DATABASE.md) — every table, column and relationship
-- [FEATURES.md](FEATURES.md) — feature map and known limitations
-- [ERD.md](../DIAGRAMS/ERD.md) — full diagram
+- [architecture.md](architecture.md) - design and entity groups
+- [installation.md](installation.md) - Docker, SSMS and manual setup
+- [database-reference.md](database-reference.md) - every table, column and relationship
+- [features.md](features.md) - feature map and known limitations
+- [diagrams/erd.md](diagrams/erd.md) - full diagram

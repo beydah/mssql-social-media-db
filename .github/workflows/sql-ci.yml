@@ -1,0 +1,54 @@
+name: SQL CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sql-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and verify the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show Docker versions
+        run: |
+          docker version
+          docker compose version
+
+      - name: Check documentation links
+        run: python3 scripts/check_docs.py
+
+      - name: Build the database from SQL sources
+        run: bash scripts/setup.sh
+
+      - name: Run the smoke test
+        run: bash scripts/verify.sh
+
+      - name: Check generated docs are current
+        run: |
+          python3 scripts/generate_docs.py
+          git diff --exit-code -- docs/database-reference.md docs/diagrams/erd.md docs/diagrams/erd-overview.md
+
+      - name: Confirm the second setup run is a no-op
+        run: bash scripts/setup.sh --skip-verify
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --tail 200 sqlserver
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
