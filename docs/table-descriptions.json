@@ -33,5 +33,6 @@
   "Settings": "Per-user preferences (one row per user).",
   "Story": "24-hour stories with expiry and archive state.",
   "Story_View": "Per-viewer seen state for stories.",
-  "User_Logs": "Login and account-security audit log."
+  "User_Logs": "Login and account-security audit log.",
+  "User_Timeline": "Pre-computed hybrid fan-out home feed entries per viewer."
 }

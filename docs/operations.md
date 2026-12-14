@@ -1,229 +1,100 @@
-# Operations Runbook
+# Setup, Usage & Operations Runbook
 
-Day-two tasks for the development database: health checks, backups, restores, resets,
-migration failures and troubleshooting.
-
-All commands assume the repository root and a running Docker stack. Replace
-`social-media-db` if you changed the container name.
-
-## Set the password variable
-
-The SQL commands read `MSSQL_SA_PASSWORD` from the environment. Load it from `.env`
-once per shell:
-
-```bash
-export MSSQL_SA_PASSWORD="$(grep -E '^MSSQL_SA_PASSWORD=' .env | cut -d= -f2-)"
-```
+## 1. Local Setup (Docker)
 
 ```powershell
-$env:MSSQL_SA_PASSWORD = ((Get-Content .env | Where-Object { $_ -match '^MSSQL_SA_PASSWORD=' }) -split '=', 2)[1].Trim()
-```
-
----
-
-## Health check
-
-```bash
-docker compose ps
-docker compose logs --tail 50 sqlserver
-./scripts/verify.sh
-```
-
-```powershell
-docker compose ps
-docker compose logs --tail 50 sqlserver
+# Windows PowerShell
+./scripts/setup.ps1
 ./scripts/verify.ps1
 ```
 
-A healthy stack shows the container as `running (healthy)` and the smoke test prints
-`VERIFY PASSED`. If the healthcheck is still starting, wait 30-60 seconds and retry.
-
-Quick SQL check:
-
 ```bash
-docker exec social-media-db /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -d SocialMediaDB \
-  -Q "SELECT COUNT(*) AS customers FROM dbo.Customer; SELECT COUNT(*) AS migrations FROM dbo.Schema_Migrations;"
-```
-
----
-
-## Backup
-
-Create the backup folder once:
-
-```bash
-docker exec -u 0 social-media-db mkdir -p /var/opt/mssql/backup
-docker exec -u 0 social-media-db chown mssql /var/opt/mssql/backup
-```
-
-Take a compressed backup and copy it out:
-
-```bash
-docker exec social-media-db /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
-  -Q "BACKUP DATABASE SocialMediaDB TO DISK = '/var/opt/mssql/backup/SocialMediaDB.bak' WITH INIT, COMPRESSION, CHECKSUM"
-
-docker cp social-media-db:/var/opt/mssql/backup/SocialMediaDB.bak ./SocialMediaDB.bak
-```
-
-Verify the backup:
-
-```bash
-docker exec social-media-db /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
-  -Q "RESTORE VERIFYONLY FROM DISK = '/var/opt/mssql/backup/SocialMediaDB.bak' WITH CHECKSUM"
-```
-
-Backups are not encrypted by default. Store them somewhere with access control and do not
-commit them to the repository.
-
----
-
-## Restore
-
-Restore over a new database name so the original stays available:
-
-```bash
-docker cp ./SocialMediaDB.bak social-media-db:/var/opt/mssql/backup/SocialMediaDB.bak
-```
-
-```sql
-RESTORE DATABASE SocialMediaDB_Restored
-FROM DISK = '/var/opt/mssql/backup/SocialMediaDB.bak'
-WITH MOVE 'SocialMediaDB' TO '/var/opt/mssql/data/SocialMediaDB_Restored.mdf',
-     MOVE 'SocialMediaDB_log' TO '/var/opt/mssql/data/SocialMediaDB_Restored_log.ldf',
-     RECOVERY, CHECKSUM;
-```
-
-The logical file names come from the original database. List them if the restore complains:
-
-```sql
-RESTORE FILELISTONLY FROM DISK = '/var/opt/mssql/backup/SocialMediaDB.bak';
-```
-
----
-
-## Reset the development database
-
-```bash
-docker compose down -v
+# macOS / Linux
 ./scripts/setup.sh
+./scripts/verify.sh
 ```
 
-```powershell
-docker compose down -v
-./scripts/setup.ps1
-```
+| Setting | Default |
+| :--- | :--- |
+| Server | `localhost,1433` (override with `MSSQL_PORT` in `.env`) |
+| Database | `SocialMediaDB` |
+| Admin User | `sa` (password auto-generated in `.env` as `MSSQL_SA_PASSWORD`) |
 
-`down -v` deletes the `mssql-data` volume, including every database and login. Take a
-backup first if you added data. The setup script rebuilds 35 tables, 560 customers and
-all 14 migration records.
+## 2. Manual & Backup Setup
 
-To rebuild without deleting the volume, drop the database and run setup again:
+- **Restorable backups:** `database/backups/advanced-media.bak` (schema + `Create_User`) and `database/backups/edu-media.bak` (schema + 560 demo customers) can be restored in SSMS, then brought current by running `database/migrations/000`–`017`.
+- **SQL-only execution order:** See [`database/README.md`](../database/README.md).
+
+## 3. Calling Views & Stored Procedures
 
 ```sql
-ALTER DATABASE SocialMediaDB SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-DROP DATABASE SocialMediaDB;
+-- Active home feed with keyset pagination
+EXEC dbo.sp_Get_Home_Feed @Viewer_User_ID = 1, @Page_Size = 20, @Before_Content_ID = NULL;
+
+-- Atomic like toggle (updates dbo.Liked + dbo.Content.Like_Count)
+DECLARE @liked bit;
+EXEC dbo.sp_Toggle_Like @User_ID = 1, @Content_ID = 42, @Is_Liked = @liked OUTPUT;
+
+-- Atomic follow toggle (updates dbo.Follow + Follower_Count / Following_Count)
+DECLARE @following bit;
+EXEC dbo.sp_Toggle_Follow @Follower_User_ID = 1, @Following_User_ID = 2, @Is_Following = @following OUTPUT;
+
+-- Atomic direct message (handles circular Conversation <-> Message FK)
+DECLARE @conv_id int, @msg_id int;
+EXEC dbo.sp_Send_Direct_Message
+    @Sender_User_ID = 1,
+    @Recipient_User_ID = 2,
+    @Type = 'txt',
+    @Content_URL = 'https://cdn.example.com/dm/hello',
+    @Conversation_ID = @conv_id OUTPUT,
+    @Message_ID = @msg_id OUTPUT;
+
+-- Active moderation queue ordered by priority
+SELECT TOP (25) * FROM dbo.vw_Moderation_Queue ORDER BY Importance_Score DESC, Creation_Date ASC;
 ```
 
+## 4. ORM & Driver Snippets
+
+### Connection String
+```text
+Server=localhost,1433;Database=SocialMediaDB;User Id=social_app;Password=<strong-password>;TrustServerCertificate=True;Encrypt=True
+```
+
+### Python (`pyodbc`)
+```python
+import os, pyodbc
+
+conn = pyodbc.connect(
+    "DRIVER={ODBC Driver 18 for SQL Server};"
+    f"SERVER=localhost,{os.getenv('MSSQL_PORT', '1433')};"
+    "DATABASE=SocialMediaDB;UID=social_app;"
+    f"PWD={os.environ['APP_DB_PASSWORD']};TrustServerCertificate=yes;"
+)
+rows = conn.cursor().execute("SELECT TOP (10) Content_ID, Author_Username, Like_Count FROM dbo.vw_Active_Feed").fetchall()
+```
+
+### Node.js (`mssql` / Prisma)
 ```bash
-./scripts/setup.sh
+npx prisma db pull
 ```
 
----
+## 5. Operations Runbook
 
-## Migration failure
-
-The runner applies migrations in name order and records each checksum. Common failures:
-
-| Message | Meaning | Action |
-| :--- | :--- | :--- |
-| `Migration ... changed after it was applied` | An applied file was edited | Restore the original file; put the change in a new numbered migration |
-| `SQL script failed: ...` | A migration raised an error | Read the SQL error, fix forward with a new migration, then re-run setup |
-| `No migrations found` | Wrong working directory | Run from the repository root |
-| `Login failed for user 'sa'` | `.env` and the volume password differ | Reset the volume or run `ALTER LOGIN` |
-
-The ledger is the source of truth:
-
-```sql
-SELECT Migration, Checksum, Applied_At, Applied_By
-FROM dbo.Schema_Migrations
-ORDER BY Migration;
-```
-
-Never delete a ledger row to force a re-run. Fix forward.
-
----
-
-## Roles and logins
-
-The setup script creates the roles but not application logins. Add one login per
-application:
-
-```sql
-CREATE LOGIN social_app WITH PASSWORD = '<strong-password>';
-USE SocialMediaDB;
-CREATE USER social_app FOR LOGIN social_app;
-ALTER ROLE smdb_reader ADD MEMBER social_app;
-ALTER ROLE smdb_writer ADD MEMBER social_app;
-ALTER ROLE smdb_executor ADD MEMBER social_app;
-```
-
-Rotate a password:
-
-```sql
-ALTER LOGIN social_app WITH PASSWORD = '<new-strong-password>';
-```
-
-Remove access:
-
-```sql
-ALTER ROLE smdb_writer DROP MEMBER social_app;
-ALTER ROLE smdb_reader DROP MEMBER social_app;
-ALTER ROLE smdb_executor DROP MEMBER social_app;
-DROP USER social_app;
-DROP LOGIN social_app;
-```
-
----
-
-## Routine maintenance
-
-| Task | Frequency | Command |
-| :--- | :--- | :--- |
-| Smoke test | After every setup or migration | `./scripts/verify.ps1` |
-| Backup | Before migrations and before resets | See [Backup](#backup) |
-| Index health | Monthly or after large data loads | `sys.dm_db_index_usage_stats` and `sys.dm_db_index_physical_stats` |
-| Fragmentation | Only when above 30% and scans are slow | `ALTER INDEX ... REBUILD` in a maintenance window |
-| Log growth | Monitor | `DBCC SQLPERF(LOGSPACE)`; back up or shrink only with a reason |
-| Statistics | After large changes | `UPDATE STATISTICS` or let auto-update handle it |
-
-Do not shrink the database file routinely. Grow it in sensible increments and monitor
-free space instead.
-
----
-
-## Troubleshooting
-
-| Symptom | Likely cause | Fix |
-| :--- | :--- | :--- |
-| Container restarts in a loop | Weak SA password or too little memory | `docker compose logs sqlserver`; use a stronger password and at least 2 GB RAM |
-| `port is already allocated` | Another SQL Server or container uses 1433 | Change `MSSQL_PORT` in `.env` |
-| `Login failed for user 'sa'` | Volume was initialized with another password | `docker compose down -v` and set up again, or `ALTER LOGIN` |
-| Healthcheck timeout | First start is slow | Wait, then check logs; increase Docker memory if needed |
-| Smoke test fails on table count | A migration did not apply | Check `dbo.Schema_Migrations` and the setup output |
-| `Sqlcmd: Error: Syntax error near ')'` in seed | `$(...)` in demo passwords interpreted as variables | Add `-x` to sqlcmd |
-| Restore error 3132 for `basic-media.bak` | Incomplete backup set | Use the SQL sources; the file cannot be repaired |
-| Disk full | Docker volume or backups grew | Remove old backups and unused images; `docker system df` |
-
----
-
-## Clean uninstall
-
-```bash
-docker compose down -v
-docker image rm mcr.microsoft.com/mssql/server:2022-latest
-```
-
-This deletes the database volume. Export anything you need first.
+- **Reset local database from scratch:**
+  ```bash
+  docker compose down -v
+  ./scripts/setup.sh   # or ./scripts/setup.ps1
+  ```
+- **Regenerate schema reference & Mermaid ERDs after a migration:**
+  ```bash
+  python scripts/generate_docs.py
+  python scripts/check_docs.py
+  python -m pytest -v
+  ```
+- **Inspect applied migrations & checksums:**
+  ```sql
+  SELECT Migration, Checksum, Applied_At, Applied_By
+  FROM dbo.Schema_Migrations
+  ORDER BY Migration;
+  ```
+- **Checksum mismatch error:** Never edit a migration file that has already run. Restore the original file and add the next numbered script (`018_...sql`).

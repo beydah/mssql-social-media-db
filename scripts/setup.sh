@@ -197,4 +197,4 @@ if [ -n "${generated_password}" ]; then
   echo "  Generated SA password: ${generated_password}"
 fi
 echo ""
-echo "Optional backups are in database/backups/. BasicMedia is incomplete and cannot be restored."
+echo "Optional restorable backups are in database/backups/ (advanced-media.bak, edu-media.bak)."

@@ -1,6 +1,6 @@
 # Entity Relationship Diagram
 
-Complete Mermaid ERD generated from the SQL Server 2022 schema after migrations `000`-`013`. It covers 35 application tables, 313 columns and 74 foreign keys. The migration ledger and the SSMS helper table are excluded.
+Complete Mermaid ERD generated from the SQL Server 2022 schema after migrations `000`-`017`. It covers 36 application tables, 334 columns and 77 foreign keys. The migration ledger and the SSMS helper table are excluded.
 
 `PK` primary key, `FK` foreign key, `UK` unique key. `||--o{` is a nullable relationship; `||--|{` is required.
 A relationship-only overview is in [erd-overview.md](erd-overview.md).
@@ -100,6 +100,9 @@ erDiagram
         int Reply_Count
         smalldatetime Comment_Date
         smalldatetime Update_Date
+        datetime2 Deleted_At
+        datetime2 Updated_At
+        timestamp Row_Version
     }
 
     Content {
@@ -118,6 +121,10 @@ erDiagram
         int Reported_Count
         smalldatetime Creation_Date
         smalldatetime Update_Date
+        datetime2 Deleted_At
+        datetime2 Updated_At
+        timestamp Row_Version
+        nvarchar Metadata_JSON
     }
 
     Conversation {
@@ -154,7 +161,7 @@ erDiagram
     Customer {
         int ID PK
         varchar Username UK
-        varchar Password
+        varchar Password_Hash
         varchar Email UK
         varchar Phone UK
         varchar Name
@@ -172,6 +179,9 @@ erDiagram
         bit Account_Status
         smalldatetime Registration_Date
         smalldatetime Last_Login_Date
+        datetime2 Deleted_At
+        datetime2 Updated_At
+        timestamp Row_Version
     }
 
     Follow {
@@ -279,6 +289,9 @@ erDiagram
         smallint Related_Hashtag_ID
         smalldatetime Creation_Date
         smalldatetime Deletion_Date
+        datetime2 Deleted_At
+        datetime2 Updated_At
+        timestamp Row_Version
     }
 
     Notification {
@@ -292,6 +305,7 @@ erDiagram
         varchar Related_Link
         bit Read_Status
         smalldatetime Notification_Date
+        nvarchar Payload_JSON
     }
 
     Poll {
@@ -425,6 +439,16 @@ erDiagram
         bit Security_Alerts
     }
 
+    User_Timeline {
+        bigint ID PK
+        int User_ID FK, UK
+        int Content_ID FK, UK
+        int Author_User_ID FK
+        varchar Source
+        decimal Rank_Score
+        datetime2 Created_At
+    }
+
     Hashtag_Category ||--o{ AD : "Target_Hashtag_Category_ID"
     Language ||--o{ AD : "Target_Language_ID"
     Location ||--o{ AD : "Target_Location_ID"
@@ -499,4 +523,7 @@ erDiagram
     Story ||--|{ Story_View : "Story_ID"
     Customer ||--|{ User_Logs : "User_ID"
     Location ||--|{ User_Logs : "Login_Location_ID"
+    Content ||--|{ User_Timeline : "Content_ID"
+    Customer ||--|{ User_Timeline : "Author_User_ID"
+    Customer ||--|{ User_Timeline : "User_ID"
 ```

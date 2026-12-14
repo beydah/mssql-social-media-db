@@ -210,4 +210,4 @@ if ($generatedPassword) {
     Write-Host "  Generated SA password: $generatedPassword" -ForegroundColor Yellow
 }
 Write-Host ''
-Write-Host 'Optional backups are in database/backups/. BasicMedia is incomplete and cannot be restored.'
+Write-Host 'Optional restorable backups are in database/backups/ (advanced-media.bak, edu-media.bak).'

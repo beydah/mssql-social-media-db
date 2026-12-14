@@ -30,6 +30,10 @@ GO
 GRANT SELECT ON SCHEMA::dbo TO smdb_reader;
 GO
 
+-- Enforce Dynamic Data Masking (Email, Phone, IP_Address) for read-only analysts.
+DENY UNMASK TO smdb_reader;
+GO
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo TO smdb_writer;
 GO
 

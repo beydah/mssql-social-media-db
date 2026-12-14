@@ -1,73 +1,55 @@
 # Database Sources
 
-Everything SQL Server needs to build `SocialMediaDB`, in the order the setup scripts
-apply it.
+Everything SQL Server needs to build `SocialMediaDB`, in the order the setup scripts apply it.
 
 ```text
 database/
   schema/
     00_create_database.sql      creates SocialMediaDB (Turkish_CI_AS, RCSI)
     01_schema.sql               25 base tables, keys, checks, defaults
-    02_programmability.sql      Create_User and the SSMS diagram helpers
+    02_programmability.sql      initial Create_User procedure
     README.md                   details and manual order
   seed/
     01_customers.sql            560 demo customers
     02_reference.sql            languages, locations and reference rows
   migrations/
     000_migration_ledger.sql    dbo.Schema_Migrations
-    001-013_*.sql               feature tables, indexes and repairs
+    001-017_*.sql               feature tables, indexes, DDM, views, SPs, hybrid timeline
     README.md                   runner and authoring notes
   security/
-    roles.sql                   smdb_reader, smdb_writer, smdb_executor
+    roles.sql                   smdb_reader (DENY UNMASK), smdb_writer, smdb_executor
   tests/
-    smoke_test.sql              schema, seed and repair assertions
+    smoke_test.sql              live transactional schema, seed, DDM and SP assertions
   backups/
     advanced-media.bak          restorable, source of the extracted schema
-    edu-media.bak               restorable, source of the demo customers
-    basic-media.bak             incomplete, cannot be restored (error 3132)
+    edu-media.bak               restorable, source of the 560 demo customers
 ```
 
-## Build order
+## Build Order
 
 1. `schema/00_create_database.sql` against `master`.
 2. `schema/01_schema.sql` against `SocialMediaDB`.
 3. `schema/02_programmability.sql` against `SocialMediaDB`.
 4. `seed/01_customers.sql` when `dbo.Customer` is empty.
 5. `seed/02_reference.sql` (guarded and repeatable).
-6. `migrations/000` through `migrations/013` in name order.
+6. `migrations/000` through `migrations/017` in name order.
 7. `security/roles.sql`.
 8. `tests/smoke_test.sql` to verify.
 
-The scripts do this automatically:
-
-```powershell
-./scripts/setup.ps1
-./scripts/verify.ps1
-```
-
-```bash
-./scripts/setup.sh
-./scripts/verify.sh
-```
+Run automatically via `./scripts/setup.ps1` (Windows) or `./scripts/setup.sh` (macOS/Linux).
 
 ## Backups
 
-The `.bak` files are the original product backups. They are kept for provenance; the SQL
-files are the maintained source.
-
 | File | Restore | Use |
 | :--- | :--- | :--- |
-| `advanced-media.bak` | Yes | Exact original schema and `Create_User` |
-| `edu-media.bak` | Yes | Original schema plus 560 customers |
-| `basic-media.bak` | No | Incomplete media set; error 3132 on restore |
+| `advanced-media.bak` | Yes | Original base schema and `Create_User` |
+| `edu-media.bak` | Yes | Original base schema plus 560 demo customers |
 
-Restoring a backup gives you the base schema, not the feature migrations. Run
-`database/migrations/*.sql` after the restore to reach the current state.
+Restoring a backup yields the 25-table base schema; apply `database/migrations/000`–`017` to reach the full 36-table v2.0.0 schema.
 
 ## Rules
 
-- Never edit `database/backups/`; keep the originals byte-for-byte.
-- Never edit an applied migration; add the next number.
+- Never edit `database/backups/`; keep provenance backups byte-for-byte.
+- Never edit an applied migration; add the next numbered file (`018_*.sql`).
 - Keep every migration idempotent and forward-only.
-- Run `scripts/verify` after any change.
-- Do not commit `.env` or generated backups.
+- Run `./scripts/verify.ps1` (or `./scripts/verify.sh`) and `python -m pytest -v` after changes.

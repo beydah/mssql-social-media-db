@@ -5,9 +5,10 @@
 /SocialMediaDB*.bak
 /*.bak
 
-# Python bytecode from the docs scripts
+# Python bytecode and test caches
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # Logs and editor files
 *.log

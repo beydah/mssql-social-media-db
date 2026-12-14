@@ -1,6 +1,6 @@
 # ERD Overview
 
-Relationship-only map of the schema after migrations `000`-`013`. It covers 35 application tables, 313 columns and 74 foreign keys. The migration ledger and the SSMS helper table are excluded.
+Relationship-only map of the schema after migrations `000`-`017`. It covers 36 application tables, 334 columns and 77 foreign keys. The migration ledger and the SSMS helper table are excluded.
 
 Open [erd.md](erd.md) for the version with every column.
 
@@ -80,4 +80,7 @@ erDiagram
     Story ||--|{ Story_View : "Story_ID"
     Customer ||--|{ User_Logs : "User_ID"
     Location ||--|{ User_Logs : "Login_Location_ID"
+    Content ||--|{ User_Timeline : "Content_ID"
+    Customer ||--|{ User_Timeline : "Author_User_ID"
+    Customer ||--|{ User_Timeline : "User_ID"
 ```

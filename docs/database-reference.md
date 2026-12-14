@@ -1,6 +1,6 @@
 # Database Reference
 
-Generated from the SQL Server 2022 schema **after migrations `000`-`013`**. The final schema has **35 application tables**, **313 columns**, **74 foreign keys** and **20 unique indexes**. The 25-table base schema lives in `database/schema/`; the ten feature tables are listed under [Repairs and additions](#repairs-and-additions).
+Generated from the SQL Server 2022 schema **after migrations `000`-`017`**. The final schema has **36 application tables**, **334 columns**, **77 foreign keys** and **21 unique indexes**. The 25-table base schema lives in `database/schema/`; the 11 feature tables and programmable objects are listed under [Repairs and additions](#repairs-and-additions).
 
 > The full diagram is [erd.md](diagrams/erd.md); the relationship-only map is [erd-overview.md](diagrams/erd-overview.md). Table descriptions come from `docs/table-descriptions.json`.
 
@@ -8,26 +8,26 @@ Generated from the SQL Server 2022 schema **after migrations `000`-`013`**. The 
 
 | Item | Value |
 | :--- | :--- |
-| Application tables | 35 (25 base + 10 added by migrations; plus `Schema_Migrations`) |
-| Columns | 313 |
-| Foreign keys | 74 (all `NO ACTION`) |
-| Primary keys | 35 domain tables, clustered `ID` |
-| Unique indexes | 20 (17 constraints + 3 filtered) |
-| Check constraints | 14 |
-| Default constraints | 97 |
-| Nonclustered indexes (excluding key constraints) | 76 |
-| Stored procedures | 1 (`Create_User`) |
-| Functions / views / triggers | 0 / 0 / 0 |
+| Application tables | 36 (25 base + 11 added by migrations; plus `Schema_Migrations`) |
+| Columns | 334 |
+| Foreign keys | 77 (all `NO ACTION`) |
+| Primary keys | 36 domain tables, clustered `ID` |
+| Unique indexes | 21 (18 constraints + 3 filtered) |
+| Check constraints | 17 |
+| Default constraints | 100 |
+| Nonclustered indexes (excluding key constraints) | 83 |
+| Stored procedures | 6 (`Create_User` + 5 atomic SPs) |
+| Functions / views / triggers | 0 / 5 / 0 |
 | Seed data | 560 demo customers plus minimal reference rows |
 | Collation | `Turkish_CI_AS` |
-| Migrations applied | 14 (`000`-`013`, forward-only, idempotent) |
+| Migrations applied | 18 (`000`-`017`, forward-only, idempotent) |
 
 ## Entity groups
 
 | Group | Tables |
 | :--- | :--- |
 | Users and social graph | `Customer`, `Settings`, `Follow`, `Request`, `Blocking`, `Blocking_Reason`, `Location`, `Language`, `Cookies`, `User_Logs` |
-| Content and engagement | `Content`, `Comment`, `Liked`, `Hashtag`, `Hashtag_Category`, `Notification`, `Bookmark`, `Bookmark_Collection`, `Story`, `Story_View`, `Poll`, `Poll_Option`, `Poll_Vote`, `Mention`, `Media`, `Media_Variant` |
+| Content and engagement | `Content`, `Comment`, `Liked`, `Hashtag`, `Hashtag_Category`, `Notification`, `Bookmark`, `Bookmark_Collection`, `Story`, `Story_View`, `Poll`, `Poll_Option`, `Poll_Vote`, `Mention`, `Media`, `Media_Variant`, `User_Timeline` |
 | Messaging | `Conversation`, `Message` |
 | Moderation | `Report`, `Report_Type` |
 | Recommendations and analytics | `Algorithm`, `Analytics`, `Recommendation_Content`, `Recommendation_User` |
@@ -226,6 +226,9 @@ Comments and threaded replies on content.
 | 7 | `Reply_Count` | `int` | no | ((0)) |  |
 | 8 | `Comment_Date` | `smalldatetime` | no | (getdate()) |  |
 | 9 | `Update_Date` | `smalldatetime` | no | (getdate()) |  |
+| 10 | `Deleted_At` | `datetime2(3)` | yes |  |  |
+| 11 | `Updated_At` | `datetime2(3)` | yes |  |  |
+| 12 | `Row_Version` | `timestamp` | no |  |  |
 
 **Primary key:** `ID`
 **Identity:** `ID`
@@ -235,6 +238,7 @@ Comments and threaded replies on content.
 
 | Name | Type | Unique | Columns | Included | Filter |
 | :--- | :--- | :---: | :--- | :--- | :--- |
+| `IX_Comment_Active_Content` | nonclustered | no | `Content_ID`, `Comment_Date` |  | ([Deleted_At] IS NULL) |
 | `IX_Comment_Content_Date` | nonclustered | no | `Content_ID`, `Comment_Date` | `User_ID`, `Like_Count` |  |
 | `IX_Comment_Reply` | nonclustered | no | `Reply_Comment_ID` |  |  |
 | `IX_Comment_User` | nonclustered | no | `User_ID`, `Comment_Date` |  |  |
@@ -260,15 +264,20 @@ Posts (text, image, video, voice) and engagement counters.
 | 13 | `Reported_Count` | `int` | no | ((0)) |  |
 | 14 | `Creation_Date` | `smalldatetime` | no | (getdate()) |  |
 | 15 | `Update_Date` | `smalldatetime` | no | (getdate()) |  |
+| 16 | `Deleted_At` | `datetime2(3)` | yes |  |  |
+| 17 | `Updated_At` | `datetime2(3)` | yes |  |  |
+| 18 | `Row_Version` | `timestamp` | no |  |  |
+| 19 | `Metadata_JSON` | `nvarchar(max)` | yes |  |  |
 
 **Primary key:** `ID`
 **Identity:** `ID`
-**Referenced by:** `Analytics.Most_Pop_Content_ID`, `Bookmark.Content_ID`, `Comment.Content_ID`, `Liked.Liked_Content_ID`, `Media.Content_ID`, `Mention.Content_ID`, `Notification.Related_Content_ID`, `Poll.Content_ID`, `Recommendation_Content.Recommendation_Content_ID`, `Report.Related_Content_ID`
+**Referenced by:** `Analytics.Most_Pop_Content_ID`, `Bookmark.Content_ID`, `Comment.Content_ID`, `Liked.Liked_Content_ID`, `Media.Content_ID`, `Mention.Content_ID`, `Notification.Related_Content_ID`, `Poll.Content_ID`, `Recommendation_Content.Recommendation_Content_ID`, `Report.Related_Content_ID`, `User_Timeline.Content_ID`
 
 **Indexes**
 
 | Name | Type | Unique | Columns | Included | Filter |
 | :--- | :--- | :---: | :--- | :--- | :--- |
+| `IX_Content_Active_Feed` | nonclustered | no | `User_ID`, `Creation_Date`, `ID` | `Type`, `Like_Count`, `Comment_Count` | ([Deleted_At] IS NULL) |
 | `IX_Content_Creation` | nonclustered | no | `Creation_Date` | `User_ID`, `Type` |  |
 | `IX_Content_Location` | nonclustered | no | `Location_ID` |  |  |
 | `IX_Content_User_Creation` | nonclustered | no | `User_ID`, `Creation_Date` | `Type`, `View_Count`, `Like_Count`, `Comment_Count` |  |
@@ -342,7 +351,7 @@ User accounts, profiles and denormalized counters.
 |---:|:---|:---|:---:|:---|:---:|
 | 1 | `ID` | `int` | no |  | PK |
 | 2 | `Username` | `varchar(100)` | no |  | UK |
-| 3 | `Password` | `varchar(100)` | no |  |  |
+| 3 | `Password_Hash` | `varchar(255)` | no |  |  |
 | 4 | `Email` | `varchar(100)` | no |  | UK |
 | 5 | `Phone` | `varchar(20)` | no |  | UK |
 | 6 | `Name` | `varchar(100)` | yes |  |  |
@@ -360,16 +369,20 @@ User accounts, profiles and denormalized counters.
 | 18 | `Account_Status` | `bit` | no | ((1)) |  |
 | 19 | `Registration_Date` | `smalldatetime` | no | (getdate()) |  |
 | 20 | `Last_Login_Date` | `smalldatetime` | no | (getdate()) |  |
+| 21 | `Deleted_At` | `datetime2(3)` | yes |  |  |
+| 22 | `Updated_At` | `datetime2(3)` | yes |  |  |
+| 23 | `Row_Version` | `timestamp` | no |  |  |
 
 **Primary key:** `ID`
 **Identity:** `ID`
 **Unique columns:** `Username`, `Email`, `Phone`
-**Referenced by:** `Algorithm.User_ID`, `Analytics.User_ID`, `Blocking.Blocked_User_ID`, `Blocking.Blocking_User_ID`, `Bookmark.User_ID`, `Bookmark_Collection.User_ID`, `Comment.User_ID`, `Content.User_ID`, `Conversation.Last_Message_Sender_User_ID`, `Conversation.North_User_ID`, `Conversation.South_User_ID`, `Cookies.User_ID`, `Follow.Follower_User_ID`, `Follow.Following_User_ID`, `Liked.Liked_User_ID`, `Liked.User_ID`, `Mention.Mentioned_User_ID`, `Message.Recipient_User_ID`, `Message.Sender_User_ID`, `Notification.Related_User_ID`, `Notification.User_ID`, `Poll.User_ID`, `Poll_Vote.User_ID`, `Recommendation_Content.User_ID`, `Recommendation_User.Recommendation_User_ID`, `Recommendation_User.User_ID`, `Report.Related_User_ID`, `Report.Reporter_User_ID`, `Request.Receiver_User_ID`, `Request.Sender_User_ID`, `Settings.User_ID`, `Story.User_ID`, `Story_View.Viewer_ID`, `User_Logs.User_ID`
+**Referenced by:** `Algorithm.User_ID`, `Analytics.User_ID`, `Blocking.Blocked_User_ID`, `Blocking.Blocking_User_ID`, `Bookmark.User_ID`, `Bookmark_Collection.User_ID`, `Comment.User_ID`, `Content.User_ID`, `Conversation.Last_Message_Sender_User_ID`, `Conversation.North_User_ID`, `Conversation.South_User_ID`, `Cookies.User_ID`, `Follow.Follower_User_ID`, `Follow.Following_User_ID`, `Liked.Liked_User_ID`, `Liked.User_ID`, `Mention.Mentioned_User_ID`, `Message.Recipient_User_ID`, `Message.Sender_User_ID`, `Notification.Related_User_ID`, `Notification.User_ID`, `Poll.User_ID`, `Poll_Vote.User_ID`, `Recommendation_Content.User_ID`, `Recommendation_User.Recommendation_User_ID`, `Recommendation_User.User_ID`, `Report.Related_User_ID`, `Report.Reporter_User_ID`, `Request.Receiver_User_ID`, `Request.Sender_User_ID`, `Settings.User_ID`, `Story.User_ID`, `Story_View.Viewer_ID`, `User_Logs.User_ID`, `User_Timeline.Author_User_ID`, `User_Timeline.User_ID`
 
 **Indexes**
 
 | Name | Type | Unique | Columns | Included | Filter |
 | :--- | :--- | :---: | :--- | :--- | :--- |
+| `IX_Customer_Active_Username` | nonclustered | no | `Username` | `Account_Status`, `Private_Account` | ([Deleted_At] IS NULL) |
 | `IX_Customer_Location` | nonclustered | no | `Location_ID` |  |  |
 
 ### dbo.Follow
@@ -601,6 +614,9 @@ Chat messages and their delivery state.
 | 12 | `Related_Hashtag_ID` | `smallint` | yes |  |  |
 | 13 | `Creation_Date` | `smalldatetime` | no | (getdate()) |  |
 | 14 | `Deletion_Date` | `smalldatetime` | yes |  |  |
+| 15 | `Deleted_At` | `datetime2(3)` | yes |  |  |
+| 16 | `Updated_At` | `datetime2(3)` | yes |  |  |
+| 17 | `Row_Version` | `timestamp` | no |  |  |
 
 **Primary key:** `ID`
 **Identity:** `ID`
@@ -610,6 +626,7 @@ Chat messages and their delivery state.
 
 | Name | Type | Unique | Columns | Included | Filter |
 | :--- | :--- | :---: | :--- | :--- | :--- |
+| `IX_Message_Active_Conversation` | nonclustered | no | `Conversation_ID`, `Creation_Date` |  | ([Deleted_At] IS NULL AND [isDeleted]=(0)) |
 | `IX_Message_Conversation_Date` | nonclustered | no | `Conversation_ID`, `Creation_Date` | `Sender_User_ID`, `Type`, `Message_Status` |  |
 | `IX_Message_Location` | nonclustered | no | `Location_ID` |  |  |
 | `IX_Message_Recipient` | nonclustered | no | `Recipient_User_ID`, `Creation_Date` |  |  |
@@ -631,6 +648,7 @@ In-app notifications.
 | 8 | `Related_Link` | `varchar(500)` | yes |  |  |
 | 9 | `Read_Status` | `bit` | yes |  |  |
 | 10 | `Notification_Date` | `smalldatetime` | no | (getdate()) |  |
+| 11 | `Payload_JSON` | `nvarchar(max)` | yes |  |  |
 
 **Primary key:** `ID`
 **Identity:** `ID`
@@ -951,6 +969,32 @@ Login and account-security audit log.
 | `IX_User_Logs_Location` | nonclustered | no | `Login_Location_ID` |  |  |
 | `IX_User_Logs_User_Time` | nonclustered | no | `User_ID`, `Event_Time` |  |  |
 
+### dbo.User_Timeline
+
+Pre-computed hybrid fan-out home feed entries per viewer.
+
+| # | Column | Type | Null | Default | Key |
+|---:|:---|:---|:---:|:---|:---:|
+| 1 | `ID` | `bigint` | no |  | PK |
+| 2 | `User_ID` | `int` | no |  | FK, UK |
+| 3 | `Content_ID` | `int` | no |  | FK, UK |
+| 4 | `Author_User_ID` | `int` | no |  | FK |
+| 5 | `Source` | `varchar(20)` | no | ('follow') |  |
+| 6 | `Rank_Score` | `decimal(9,4)` | no | ((1.0000)) |  |
+| 7 | `Created_At` | `datetime2(3)` | no | (sysutcdatetime()) |  |
+
+**Primary key:** `ID`
+**Identity:** `ID`
+**Unique columns:** `User_ID`, `Content_ID`
+
+**Indexes**
+
+| Name | Type | Unique | Columns | Included | Filter |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `IX_User_Timeline_Author` | nonclustered | no | `Author_User_ID` |  |  |
+| `IX_User_Timeline_Content` | nonclustered | no | `Content_ID` |  |  |
+| `IX_User_Timeline_Feed` | nonclustered | no | `User_ID`, `Created_At`, `ID` | `Content_ID`, `Author_User_ID`, `Rank_Score`, `Source` |  |
+
 ## Relationships
 
 | Child table | Column | Parent table | Parent column | On delete | On update |
@@ -1029,25 +1073,24 @@ Login and account-security audit log.
 | `Story_View` | `Story_ID` | `Story` | `ID` | `no action` | `no action` |
 | `User_Logs` | `Login_Location_ID` | `Location` | `ID` | `no action` | `no action` |
 | `User_Logs` | `User_ID` | `Customer` | `ID` | `no action` | `no action` |
+| `User_Timeline` | `Author_User_ID` | `Customer` | `ID` | `no action` | `no action` |
+| `User_Timeline` | `Content_ID` | `Content` | `ID` | `no action` | `no action` |
+| `User_Timeline` | `User_ID` | `Customer` | `ID` | `no action` | `no action` |
 
-## Known issues and recommendations
+## Known considerations
 
-1. **`basic-media.bak` cannot be restored.** Its header describes a media set with two
-   families, but only one ~3.1 MB file is published, so SQL Server raises error 3132. Use
-   the SQL sources in `database/` instead. `advanced-media.bak` and `edu-media.bak` restore
-   normally.
-2. **Password storage.** `Customer.Password` is a plain `varchar(100)` and the demo seed
-   contains fake readable strings. Store Argon2id or bcrypt hashes from the application;
-   never write plaintext.
-3. **Denormalized counters.** `Customer.Follower_Count`, `Content.Like_Count` and similar
-   columns must be updated by the application or by triggers; the schema ships no triggers.
-4. **All foreign keys are `NO ACTION`.** Deletes must respect dependency order in the
-   application, or be handled by explicit cleanup routines.
-5. **No soft delete, rowversion or generic audit columns** beyond `User_Logs`.
-6. **Collation.** The restored databases use `Turkish_CI_AS`; the Docker bootstrap creates
-   `SocialMediaDB` with the same collation, so string comparisons behave consistently.
-7. **No application API, authentication or scheduled jobs.** This repository is the data
-   layer; the smoke test covers the schema, not a running product.
+1. **Password hashing.** `Customer.Password_Hash` is `varchar(255)` for Argon2id/bcrypt
+   hashes; the legacy demo seed rows still hold synthetic placeholder strings. Always hash
+   passwords in the application layer before calling `dbo.Create_User`.
+2. **Dynamic Data Masking (DDM).** `Customer.Email`, `Customer.Phone`, and
+   `User_Logs.IP_Address` are masked by default and `UNMASK` is denied to `smdb_reader`.
+   DDM is a presentation safeguard, not encryption at rest — pair with TDE or Always
+   Encrypted for regulated production workloads.
+3. **All foreign keys are `NO ACTION`.** Soft deletes (`Deleted_At` + `sp_Soft_Delete_Content`)
+   are preferred over hard deletes; physical purges must follow FK dependency order.
+4. **Collation.** Both SQL sources and reference `.bak` files use `Turkish_CI_AS`.
+5. **Data layer only.** This repository ships the SQL Server schema, views, stored
+   procedures, security roles, migrations, and verification suite — no HTTP API or worker.
 
 ## Repairs and additions
 
@@ -1067,3 +1110,7 @@ Login and account-security audit log.
 | `011_location_natural_key.sql` | Replaces over-strict country/continent keys with natural keys |
 | `012_payment_token.sql` | Drops four `AD.Card_*` columns and adds `AD.Payment_Token` |
 | `013_widen_narrow_columns.sql` | Widens `Notification.ID` and counters to `int` |
+| `014_soft_deletes_and_audit_columns.sql` | Adds `Deleted_At`, `Updated_At`, `Row_Version` and filtered active-row indexes |
+| `015_password_hash_and_ddm.sql` | Renames/widens `Password_Hash` (`varchar(255)`) and adds DDM on Email/Phone/IP |
+| `016_views_and_atomic_procedures.sql` | Adds 5 read views and 5 transactional SPs (feed, like, follow, DM, soft delete) |
+| `017_feed_timeline_and_json_metadata.sql` | Adds `dbo.User_Timeline` hybrid feed table and `ISJSON` metadata columns |

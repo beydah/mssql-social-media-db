@@ -41,7 +41,7 @@ GROUPS = [
             "Content", "Comment", "Liked", "Hashtag", "Hashtag_Category",
             "Notification", "Bookmark", "Bookmark_Collection", "Story",
             "Story_View", "Poll", "Poll_Option", "Poll_Vote", "Mention",
-            "Media", "Media_Variant",
+            "Media", "Media_Variant", "User_Timeline",
         ],
     ),
     ("Messaging", ["Conversation", "Message"]),
@@ -53,24 +53,20 @@ GROUPS = [
     ("Advertising", ["AD"]),
 ]
 
-KNOWN_ISSUES = """## Known issues and recommendations
+KNOWN_ISSUES = """## Known considerations
 
-1. **`basic-media.bak` cannot be restored.** Its header describes a media set with two
-   families, but only one ~3.1 MB file is published, so SQL Server raises error 3132. Use
-   the SQL sources in `database/` instead. `advanced-media.bak` and `edu-media.bak` restore
-   normally.
-2. **Password storage.** `Customer.Password` is a plain `varchar(100)` and the demo seed
-   contains fake readable strings. Store Argon2id or bcrypt hashes from the application;
-   never write plaintext.
-3. **Denormalized counters.** `Customer.Follower_Count`, `Content.Like_Count` and similar
-   columns must be updated by the application or by triggers; the schema ships no triggers.
-4. **All foreign keys are `NO ACTION`.** Deletes must respect dependency order in the
-   application, or be handled by explicit cleanup routines.
-5. **No soft delete, rowversion or generic audit columns** beyond `User_Logs`.
-6. **Collation.** The restored databases use `Turkish_CI_AS`; the Docker bootstrap creates
-   `SocialMediaDB` with the same collation, so string comparisons behave consistently.
-7. **No application API, authentication or scheduled jobs.** This repository is the data
-   layer; the smoke test covers the schema, not a running product.
+1. **Password hashing.** `Customer.Password_Hash` is `varchar(255)` for Argon2id/bcrypt
+   hashes; the legacy demo seed rows still hold synthetic placeholder strings. Always hash
+   passwords in the application layer before calling `dbo.Create_User`.
+2. **Dynamic Data Masking (DDM).** `Customer.Email`, `Customer.Phone`, and
+   `User_Logs.IP_Address` are masked by default and `UNMASK` is denied to `smdb_reader`.
+   DDM is a presentation safeguard, not encryption at rest — pair with TDE or Always
+   Encrypted for regulated production workloads.
+3. **All foreign keys are `NO ACTION`.** Soft deletes (`Deleted_At` + `sp_Soft_Delete_Content`)
+   are preferred over hard deletes; physical purges must follow FK dependency order.
+4. **Collation.** Both SQL sources and reference `.bak` files use `Turkish_CI_AS`.
+5. **Data layer only.** This repository ships the SQL Server schema, views, stored
+   procedures, security roles, migrations, and verification suite — no HTTP API or worker.
 """
 
 REPAIRS = """## Repairs and additions
@@ -91,6 +87,10 @@ REPAIRS = """## Repairs and additions
 | `011_location_natural_key.sql` | Replaces over-strict country/continent keys with natural keys |
 | `012_payment_token.sql` | Drops four `AD.Card_*` columns and adds `AD.Payment_Token` |
 | `013_widen_narrow_columns.sql` | Widens `Notification.ID` and counters to `int` |
+| `014_soft_deletes_and_audit_columns.sql` | Adds `Deleted_At`, `Updated_At`, `Row_Version` and filtered active-row indexes |
+| `015_password_hash_and_ddm.sql` | Renames/widens `Password_Hash` (`varchar(255)`) and adds DDM on Email/Phone/IP |
+| `016_views_and_atomic_procedures.sql` | Adds 5 read views and 5 transactional SPs (feed, like, follow, DM, soft delete) |
+| `017_feed_timeline_and_json_metadata.sql` | Adds `dbo.User_Timeline` hybrid feed table and `ISJSON` metadata columns |
 """
 
 
@@ -319,11 +319,11 @@ def render_reference(columns, fks, indexes, stats, descriptions) -> str:
     lines = [
         "# Database Reference",
         "",
-        f"Generated from the SQL Server 2022 schema **after migrations `000`-`013`**. "
+        f"Generated from the SQL Server 2022 schema **after migrations `000`-`017`**. "
         f"The final schema has **{table_count} "
         f"application tables**, **{column_count} columns**, **{fk_count} foreign keys** and "
         f"**{len(unique_indexes)} unique indexes**. The 25-table base schema lives in "
-        "`database/schema/`; the ten feature tables are listed under "
+        "`database/schema/`; the 11 feature tables and programmable objects are listed under "
         "[Repairs and additions](#repairs-and-additions).",
         "",
         "> The full diagram is [erd.md](diagrams/erd.md); the relationship-only map is "
@@ -334,7 +334,7 @@ def render_reference(columns, fks, indexes, stats, descriptions) -> str:
         "",
         "| Item | Value |",
         "| :--- | :--- |",
-        f"| Application tables | {table_count} (25 base + 10 added by migrations; plus `Schema_Migrations`) |",
+        f"| Application tables | {table_count} (25 base + {table_count - 25} added by migrations; plus `Schema_Migrations`) |",
         f"| Columns | {column_count} |",
         f"| Foreign keys | {fk_count} (all `NO ACTION`) |",
         f"| Primary keys | {table_count} domain tables, clustered `ID` |",
@@ -342,11 +342,11 @@ def render_reference(columns, fks, indexes, stats, descriptions) -> str:
         f"| Check constraints | {check_count} |",
         f"| Default constraints | {sum(1 for cols in columns.values() for c in cols if c['default'])} |",
         f"| Nonclustered indexes (excluding key constraints) | {len(nonclustered)} |",
-        f"| Stored procedures | {proc_count} (`Create_User`) |",
+        f"| Stored procedures | {proc_count} (`Create_User` + 5 atomic SPs) |",
         f"| Functions / views / triggers | {func_count} / {view_count} / {trigger_count} |",
         f"| Seed data | {customers} demo customers plus minimal reference rows |",
         "| Collation | `Turkish_CI_AS` |",
-        f"| Migrations applied | {migration_count} (`000`-`013`, forward-only, idempotent) |",
+        f"| Migrations applied | {migration_count} (`000`-`017`, forward-only, idempotent) |",
         "",
         "## Entity groups",
         "",
@@ -451,7 +451,7 @@ def render_erd(columns, fks, stats, overview: bool) -> str:
     lines = [
         f"# {title}",
         "",
-        f"{intro} after migrations `000`-`013`. It covers {table_count} application tables, "
+        f"{intro} after migrations `000`-`017`. It covers {table_count} application tables, "
         f"{column_count} columns and {fk_count} foreign keys. The migration ledger and the "
         "SSMS helper table are excluded.",
         "",
