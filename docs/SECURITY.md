@@ -5,7 +5,7 @@
 ## Built-In Database Protections
 
 1. **Password Hashing Column (`015`):** `Customer.Password_Hash` (`varchar(255)`) accommodates Argon2id, scrypt, and bcrypt hashes. Hash passwords in the application tier before invoking `dbo.Create_User` — never store plaintext secrets.
-2. **Dynamic Data Masking (`015`):** `Customer.Email` (`email()`), `Customer.Phone` (`partial(3, "*****", 2)`), and `User_Logs.IP_Address` (`default()`) are masked at query time. `database/security/roles.sql` explicitly executes `DENY UNMASK TO smdb_reader;` so analytical/read-only accounts cannot read raw PII.
+2. **Dynamic Data Masking (`015`):** `Customer.Email` (`email()`), `Customer.Phone` (`partial(3, "*****", 2)`), and `User_Logs.IP_Address` (`default()`) are masked at query time. [`database/security/roles.sql`](../database/security/roles.sql) explicitly executes `DENY UNMASK TO smdb_reader;` so analytical/read-only accounts cannot read raw PII.
 3. **Least-Privilege Roles (`database/security/roles.sql`):**
    - `smdb_reader`: `SELECT` on `dbo`, `UNMASK` explicitly denied.
    - `smdb_writer`: DML on `dbo`, explicitly denied writes to `dbo.Schema_Migrations`.

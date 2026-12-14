@@ -29,7 +29,7 @@ After `000`–`017`, `SocialMediaDB` contains **36 domain tables**, **334 column
 
 ```powershell
 ./scripts/setup.ps1
-./scripts/verify.ps1
+./scripts/setup.ps1 -VerifyOnly
 ```
 
 ```bash
@@ -37,4 +37,4 @@ After `000`–`017`, `SocialMediaDB` contains **36 domain tables**, **334 column
 ./scripts/verify.sh
 ```
 
-See [docs/architecture.md](../../docs/architecture.md) and [docs/contributing.md](../../docs/contributing.md) for policy and authoring rules.
+See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) and [docs/CONTRIBUTING.md](../../docs/CONTRIBUTING.md) for policy and authoring rules.

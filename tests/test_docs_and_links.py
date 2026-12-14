@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from scripts.check_docs import check_file, markdown_files
+from scripts.generate_docs import TABLE_DESCRIPTIONS
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -19,10 +19,9 @@ def test_zero_broken_relative_markdown_links() -> None:
 
 
 def test_table_descriptions_cover_all_36_domain_tables() -> None:
-    data = json.loads((REPO / "docs" / "table-descriptions.json").read_text(encoding="utf-8"))
-    assert len(data) == 36, f"expected 36 table descriptions, found {len(data)}"
-    assert "User_Timeline" in data
-    for tbl, desc in data.items():
+    assert len(TABLE_DESCRIPTIONS) == 36, f"expected 36 table descriptions, found {len(TABLE_DESCRIPTIONS)}"
+    assert "User_Timeline" in TABLE_DESCRIPTIONS
+    for tbl, desc in TABLE_DESCRIPTIONS.items():
         assert isinstance(desc, str) and len(desc.strip()) >= 8, f"missing description for {tbl}"
 
 

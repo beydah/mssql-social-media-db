@@ -36,7 +36,7 @@ database/
 7. `security/roles.sql`.
 8. `tests/smoke_test.sql` to verify.
 
-Run automatically via `./scripts/setup.ps1` (Windows) or `./scripts/setup.sh` (macOS/Linux).
+Run automatically via `./scripts/setup.ps1` (Windows) or `./scripts/setup.sh` (macOS/Linux). Verify anytime via `./scripts/setup.ps1 -VerifyOnly` or `./scripts/verify.sh`.
 
 ## Backups
 
@@ -52,4 +52,4 @@ Restoring a backup yields the 25-table base schema; apply `database/migrations/0
 - Never edit `database/backups/`; keep provenance backups byte-for-byte.
 - Never edit an applied migration; add the next numbered file (`018_*.sql`).
 - Keep every migration idempotent and forward-only.
-- Run `./scripts/verify.ps1` (or `./scripts/verify.sh`) and `python -m pytest -v` after changes.
+- Run `./scripts/setup.ps1 -VerifyOnly` (or `./scripts/verify.sh`) and `python -m pytest -v` after changes.

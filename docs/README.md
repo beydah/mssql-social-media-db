@@ -6,7 +6,7 @@
 
 [![SQL CI](https://img.shields.io/github/actions/workflow/status/beydah/mssql-social-media-db/sql-ci.yml?branch=main&style=flat-square&label=SQL%20CI)](https://github.com/beydah/mssql-social-media-db/actions/workflows/sql-ci.yml)
 [![SQL Server 2022](https://img.shields.io/badge/SQL%20Server-2022-ef4444?style=flat-square)](https://www.microsoft.com/en-us/sql-server)
-[![Tables: 36](https://img.shields.io/badge/tables-36%20domain-27272a?style=flat-square)](./database-reference.md)
+[![Tables: 36](https://img.shields.io/badge/tables-36%20domain-27272a?style=flat-square)](./REFERENCE.md)
 [![Migrations: 000-017](https://img.shields.io/badge/migrations-18%20verified-22c55e?style=flat-square)](../database/migrations/README.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-eab308?style=flat-square)](../LICENSE)
 [![Release](https://img.shields.io/github/v/release/beydah/mssql-social-media-db?style=flat-square)](https://github.com/beydah/mssql-social-media-db/releases)
@@ -43,7 +43,7 @@ Inspect https://github.com/beydah/mssql-social-media-db:
 
 ## Core Entity Diagram
 
-Simplified map of the primary social graph, content, hybrid timeline, messaging, and moderation entities. Open the full auto-generated Mermaid ERDs: [erd.md](./diagrams/erd.md) (all 36 tables & 334 columns) or [erd-overview.md](./diagrams/erd-overview.md) (relationships only).
+Simplified map of the primary social graph, content, hybrid timeline, messaging, and moderation entities. Open [docs/REFERENCE.md](./REFERENCE.md) for the auto-generated full 36-table schema and complete Mermaid ERD.
 
 ```mermaid
 erDiagram
@@ -78,8 +78,14 @@ Requires Docker Desktop (Compose v2, >= 2 GB RAM):
 ```powershell
 git clone https://github.com/beydah/mssql-social-media-db.git
 cd mssql-social-media-db
-./scripts/setup.ps1          # Windows PowerShell (or ./scripts/setup.sh on macOS/Linux)
-./scripts/verify.ps1         # Re-run full transactional smoke test + schema summary
+./scripts/setup.ps1              # Windows PowerShell: boot, migrate (000-017), seed & verify
+./scripts/setup.ps1 -VerifyOnly  # Re-run full transactional smoke test + schema summary
+```
+
+```bash
+# macOS / Linux
+./scripts/setup.sh
+./scripts/verify.sh
 ```
 
 The bootstrap script generates `.env` with a strong SA password if missing, starts `mcr.microsoft.com/mssql/server:2022-latest`, loads the 25-table base schema and 560 demo customers, applies migrations `000`–`017` with SHA-256 drift detection, provisions least-privilege database roles, and executes `database/tests/smoke_test.sql`. Re-running is a safe idempotent no-op.
@@ -155,11 +161,10 @@ ALTER ROLE smdb_executor ADD MEMBER social_app;
 | Document | Purpose |
 | :--- | :--- |
 | [docs/README.md](./README.md) | Overview, AI Agent setup prompt, Core ERD, quickstart, and programmable layer |
-| [docs/database-reference.md](./database-reference.md) | Auto-generated reference of all 36 tables, 334 columns, 77 FKs, and 83 indexes |
-| [docs/architecture.md](./architecture.md) | Domain layers, migrations (`000`–`017`), soft-delete/DDM/timeline design, and [ADRs](./adr/README.md) |
-| [docs/operations.md](./operations.md) | Docker/SSMS setup, ORM integration, query cookbook, backup/restore, and runbooks |
-| [docs/security.md](./security.md) | Password hashing, Dynamic Data Masking, RBAC roles, and vulnerability reporting |
-| [docs/contributing.md](./contributing.md) | Migration policy, CI verification (`SQL CI` + `pytest`), and release changelog |
+| [docs/ARCHITECTURE.md](./ARCHITECTURE.md) | Domain groups, migrations (`000`–`017`), ADRs, SP cookbook, and operations runbook |
+| [docs/REFERENCE.md](./REFERENCE.md) | Auto-generated 36-table / 334-column / 77-FK / 83-index reference & full Mermaid ERD |
+| [docs/SECURITY.md](./SECURITY.md) | Password hashing, Dynamic Data Masking, RBAC roles, and vulnerability reporting |
+| [docs/CONTRIBUTING.md](./CONTRIBUTING.md) | Migration policy, CI verification (`SQL CI` + `pytest`), and release changelog |
 
 ---
 

@@ -1,28 +1,108 @@
-# Database Reference
+# Database Reference & Full ERD
 
-Generated from the SQL Server 2022 schema **after migrations `000`-`017`**. The final schema has **36 application tables**, **334 columns**, **77 foreign keys** and **21 unique indexes**. The 25-table base schema lives in `database/schema/`; the 11 feature tables and programmable objects are listed under [Repairs and additions](#repairs-and-additions).
+Auto-generated from live SQL Server 2022 via `python scripts/generate_docs.py` after migrations `000`-`017`. Covers **36 domain tables**, **334 columns**, **77 foreign keys**, **83 nonclustered indexes**, **5 views**, and **6 stored procedures**.
 
-> The full diagram is [erd.md](diagrams/erd.md); the relationship-only map is [erd-overview.md](diagrams/erd-overview.md). Table descriptions come from `docs/table-descriptions.json`.
+## At a Glance
 
-## At a glance
-
-| Item | Value |
+| Metric | Value |
 | :--- | :--- |
-| Application tables | 36 (25 base + 11 added by migrations; plus `Schema_Migrations`) |
+| Domain tables | 36 (25 base + 11 added by migrations; plus `Schema_Migrations`) |
 | Columns | 334 |
 | Foreign keys | 77 (all `NO ACTION`) |
-| Primary keys | 36 domain tables, clustered `ID` |
 | Unique indexes | 21 (18 constraints + 3 filtered) |
-| Check constraints | 17 |
-| Default constraints | 100 |
-| Nonclustered indexes (excluding key constraints) | 83 |
-| Stored procedures | 6 (`Create_User` + 5 atomic SPs) |
-| Functions / views / triggers | 0 / 5 / 0 |
-| Seed data | 560 demo customers plus minimal reference rows |
+| Check / Default constraints | 17 / 100 |
+| Nonclustered indexes | 83 |
+| Stored procedures / Views / Triggers / Functions | 6 / 5 / 0 / 0 |
+| Seed data | 560 demo customers + lookup rows |
+| Migrations applied | 18 (`000`-`017`, SHA-256 checksum ledger) |
 | Collation | `Turkish_CI_AS` |
-| Migrations applied | 18 (`000`-`017`, forward-only, idempotent) |
 
-## Entity groups
+## Full Relationship ERD (36 Tables)
+
+`||--o{` nullable FK · `||--|{` required FK.
+
+```mermaid
+erDiagram
+    Hashtag_Category ||--o{ AD : "Target_Hashtag_Category_ID"
+    Language ||--o{ AD : "Target_Language_ID"
+    Location ||--o{ AD : "Target_Location_ID"
+    Customer ||--|{ Algorithm : "User_ID"
+    Content ||--o{ Analytics : "Most_Pop_Content_ID"
+    Customer ||--|{ Analytics : "User_ID"
+    Blocking_Reason ||--|{ Blocking : "Blocking_Reason_ID"
+    Customer ||--|{ Blocking : "Blocked_User_ID"
+    Customer ||--|{ Blocking : "Blocking_User_ID"
+    Bookmark_Collection ||--o{ Bookmark : "Collection_ID"
+    Content ||--|{ Bookmark : "Content_ID"
+    Customer ||--|{ Bookmark : "User_ID"
+    Customer ||--|{ Bookmark_Collection : "User_ID"
+    Content ||--o{ Comment : "Content_ID"
+    Customer ||--|{ Comment : "User_ID"
+    Customer ||--|{ Content : "User_ID"
+    Location ||--o{ Content : "Location_ID"
+    Customer ||--|{ Conversation : "Last_Message_Sender_User_ID"
+    Customer ||--|{ Conversation : "North_User_ID"
+    Customer ||--|{ Conversation : "South_User_ID"
+    Message ||--|{ Conversation : "Last_Message_ID"
+    Customer ||--|{ Cookies : "User_ID"
+    Location ||--o{ Customer : "Location_ID"
+    Customer ||--o{ Follow : "Follower_User_ID"
+    Customer ||--o{ Follow : "Following_User_ID"
+    Hashtag_Category ||--|{ Hashtag : "Hashtag_Category_ID"
+    Comment ||--o{ Liked : "Liked_Comment_ID"
+    Content ||--o{ Liked : "Liked_Content_ID"
+    Customer ||--o{ Liked : "Liked_User_ID"
+    Customer ||--|{ Liked : "User_ID"
+    Content ||--o{ Media : "Content_ID"
+    Message ||--o{ Media : "Message_ID"
+    Media ||--|{ Media_Variant : "Media_ID"
+    Comment ||--o{ Mention : "Comment_ID"
+    Content ||--o{ Mention : "Content_ID"
+    Customer ||--|{ Mention : "Mentioned_User_ID"
+    Message ||--o{ Mention : "Message_ID"
+    Conversation ||--o{ Message : "Conversation_ID"
+    Customer ||--|{ Message : "Recipient_User_ID"
+    Customer ||--o{ Message : "Sender_User_ID"
+    Location ||--o{ Message : "Location_ID"
+    Content ||--o{ Notification : "Related_Content_ID"
+    Customer ||--o{ Notification : "Related_User_ID"
+    Customer ||--|{ Notification : "User_ID"
+    Message ||--o{ Notification : "Related_Message_ID"
+    Content ||--o{ Poll : "Content_ID"
+    Customer ||--|{ Poll : "User_ID"
+    Poll ||--|{ Poll_Option : "Poll_ID"
+    Customer ||--|{ Poll_Vote : "User_ID"
+    Poll ||--|{ Poll_Vote : "Poll_ID"
+    Poll_Option ||--|{ Poll_Vote : "Option_ID"
+    Algorithm ||--|{ Recommendation_Content : "Algorithm_ID"
+    Content ||--|{ Recommendation_Content : "Recommendation_Content_ID"
+    Customer ||--|{ Recommendation_Content : "User_ID"
+    Algorithm ||--|{ Recommendation_User : "Algorithm_ID"
+    Customer ||--|{ Recommendation_User : "Recommendation_User_ID"
+    Customer ||--|{ Recommendation_User : "User_ID"
+    Comment ||--o{ Report : "Related_Comment_ID"
+    Content ||--o{ Report : "Related_Content_ID"
+    Customer ||--o{ Report : "Related_User_ID"
+    Customer ||--|{ Report : "Reporter_User_ID"
+    Hashtag ||--o{ Report : "Related_Hashtag_ID"
+    Message ||--o{ Report : "Related_Message_ID"
+    Report_Type ||--|{ Report : "Report_Type_ID"
+    Customer ||--o{ Request : "Receiver_User_ID"
+    Customer ||--o{ Request : "Sender_User_ID"
+    Customer ||--|{ Settings : "User_ID"
+    Language ||--|{ Settings : "Selected_Language_ID"
+    Location ||--o{ Settings : "Selected_Location_ID"
+    Customer ||--|{ Story : "User_ID"
+    Customer ||--|{ Story_View : "Viewer_ID"
+    Story ||--|{ Story_View : "Story_ID"
+    Customer ||--|{ User_Logs : "User_ID"
+    Location ||--|{ User_Logs : "Login_Location_ID"
+    Content ||--|{ User_Timeline : "Content_ID"
+    Customer ||--|{ User_Timeline : "Author_User_ID"
+    Customer ||--|{ User_Timeline : "User_ID"
+```
+
+## Entity Groups
 
 | Group | Tables |
 | :--- | :--- |
@@ -65,7 +145,6 @@ Advertising campaigns, targeting and spend tracking.
 | 22 | `Payment_Token` | `varchar(100)` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -94,7 +173,6 @@ Per-user ranking/recommendation algorithm settings.
 | 10 | `Update_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 **Referenced by:** `Recommendation_Content.Algorithm_ID`, `Recommendation_User.Algorithm_ID`
 
 **Indexes**
@@ -121,7 +199,6 @@ Daily per-user activity summary.
 | 10 | `Analysis_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -143,7 +220,6 @@ Directed user-to-user blocks.
 | 5 | `Blocking_Start_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -166,8 +242,6 @@ Lookup table for block reasons.
 | 5 | `Usage_Frequency` | `int` | no | ((1)) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Category`, `Name`, `Description`
 **Referenced by:** `Blocking.Blocking_Reason_ID`
 
 ### dbo.Bookmark
@@ -184,8 +258,6 @@ Saved content per user, optionally grouped into collections.
 | 6 | `Created_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `User_ID`, `Content_ID`
 
 **Indexes**
 
@@ -207,8 +279,6 @@ Named bookmark collections per user.
 | 4 | `Created_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `User_ID`, `Name`
 **Referenced by:** `Bookmark.Collection_ID`
 
 ### dbo.Comment
@@ -231,7 +301,6 @@ Comments and threaded replies on content.
 | 12 | `Row_Version` | `timestamp` | no |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 **Referenced by:** `Liked.Liked_Comment_ID`, `Mention.Comment_ID`, `Report.Related_Comment_ID`
 
 **Indexes**
@@ -245,7 +314,7 @@ Comments and threaded replies on content.
 
 ### dbo.Content
 
-Posts (text, image, video, voice) and engagement counters.
+Posts (text, image, video, voice), engagement counters, and JSON metadata.
 
 | # | Column | Type | Null | Default | Key |
 |---:|:---|:---|:---:|:---|:---:|
@@ -270,7 +339,6 @@ Posts (text, image, video, voice) and engagement counters.
 | 19 | `Metadata_JSON` | `nvarchar(max)` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 **Referenced by:** `Analytics.Most_Pop_Content_ID`, `Bookmark.Content_ID`, `Comment.Content_ID`, `Liked.Liked_Content_ID`, `Media.Content_ID`, `Mention.Content_ID`, `Notification.Related_Content_ID`, `Poll.Content_ID`, `Recommendation_Content.Recommendation_Content_ID`, `Report.Related_Content_ID`, `User_Timeline.Content_ID`
 
 **Indexes**
@@ -300,7 +368,6 @@ One-to-one conversation threads and read state.
 | 10 | `Last_Message_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 **Referenced by:** `Message.Conversation_ID`
 
 **Indexes**
@@ -335,7 +402,6 @@ Cookie/session metadata (legacy, see modernization notes).
 | 15 | `Expiration_Date` | `smalldatetime` | no | (dateadd(day,(1),getdate())) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -345,7 +411,7 @@ Cookie/session metadata (legacy, see modernization notes).
 
 ### dbo.Customer
 
-User accounts, profiles and denormalized counters.
+User accounts, profiles, masked PII, and denormalized counters.
 
 | # | Column | Type | Null | Default | Key |
 |---:|:---|:---|:---:|:---|:---:|
@@ -374,8 +440,6 @@ User accounts, profiles and denormalized counters.
 | 23 | `Row_Version` | `timestamp` | no |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Username`, `Email`, `Phone`
 **Referenced by:** `Algorithm.User_ID`, `Analytics.User_ID`, `Blocking.Blocked_User_ID`, `Blocking.Blocking_User_ID`, `Bookmark.User_ID`, `Bookmark_Collection.User_ID`, `Comment.User_ID`, `Content.User_ID`, `Conversation.Last_Message_Sender_User_ID`, `Conversation.North_User_ID`, `Conversation.South_User_ID`, `Cookies.User_ID`, `Follow.Follower_User_ID`, `Follow.Following_User_ID`, `Liked.Liked_User_ID`, `Liked.User_ID`, `Mention.Mentioned_User_ID`, `Message.Recipient_User_ID`, `Message.Sender_User_ID`, `Notification.Related_User_ID`, `Notification.User_ID`, `Poll.User_ID`, `Poll_Vote.User_ID`, `Recommendation_Content.User_ID`, `Recommendation_User.Recommendation_User_ID`, `Recommendation_User.User_ID`, `Report.Related_User_ID`, `Report.Reporter_User_ID`, `Request.Receiver_User_ID`, `Request.Sender_User_ID`, `Settings.User_ID`, `Story.User_ID`, `Story_View.Viewer_ID`, `User_Logs.User_ID`, `User_Timeline.Author_User_ID`, `User_Timeline.User_ID`
 
 **Indexes**
@@ -398,7 +462,6 @@ Directed follow edges between users.
 | 5 | `Follow_Start_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -420,8 +483,6 @@ Hashtags and popularity metrics.
 | 5 | `Usage_Count` | `int` | no | ((0)) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Name`
 **Referenced by:** `Report.Related_Hashtag_ID`
 
 **Indexes**
@@ -443,8 +504,6 @@ Hashtag categories and age limits.
 | 5 | `Limit_Age` | `tinyint` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Name`
 **Referenced by:** `AD.Target_Hashtag_Category_ID`, `Hashtag.Hashtag_Category_ID`
 
 ### dbo.Language
@@ -460,8 +519,6 @@ Language lookup table.
 | 5 | `Creation_Date` | `smalldatetime` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Name`
 **Referenced by:** `AD.Target_Language_ID`, `Settings.Selected_Language_ID`
 
 ### dbo.Liked
@@ -482,7 +539,6 @@ Likes on content, comments or users.
 | 10 | `Like_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -506,8 +562,6 @@ Continent / country / city lookup.
 | 5 | `GMT_Difference` | `tinyint` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Continent`, `Country`, `City`
 **Referenced by:** `AD.Target_Location_ID`, `Content.Location_ID`, `Customer.Location_ID`, `Message.Location_ID`, `Settings.Selected_Location_ID`, `User_Logs.Login_Location_ID`
 
 **Indexes**
@@ -538,7 +592,6 @@ Media assets attached to content or messages.
 | 13 | `Created_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 **Referenced by:** `Media_Variant.Media_ID`
 
 **Indexes**
@@ -566,8 +619,6 @@ Renditions (thumbnail, small, medium, large) per media asset.
 | 9 | `File_Size_KB` | `bigint` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Media_ID`, `Variant`, `Format`
 
 ### dbo.Mention
 
@@ -583,7 +634,6 @@ Resolved @mentions in content, comments or messages.
 | 6 | `Created_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -619,7 +669,6 @@ Chat messages and their delivery state.
 | 17 | `Row_Version` | `timestamp` | no |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 **Referenced by:** `Conversation.Last_Message_ID`, `Media.Message_ID`, `Mention.Message_ID`, `Notification.Related_Message_ID`, `Report.Related_Message_ID`
 
 **Indexes**
@@ -634,7 +683,7 @@ Chat messages and their delivery state.
 
 ### dbo.Notification
 
-In-app notifications.
+In-app notifications with extensible JSON payloads.
 
 | # | Column | Type | Null | Default | Key |
 |---:|:---|:---|:---:|:---|:---:|
@@ -651,7 +700,6 @@ In-app notifications.
 | 11 | `Payload_JSON` | `nvarchar(max)` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -677,8 +725,6 @@ Polls attached to a post (one per content item).
 | 7 | `Created_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Content_ID`
 **Referenced by:** `Poll_Option.Poll_ID`, `Poll_Vote.Poll_ID`
 
 **Indexes**
@@ -701,8 +747,6 @@ Ordered answer options for a poll.
 | 5 | `Vote_Count` | `int` | no | ((0)) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Poll_ID`, `Option_Text`
 **Referenced by:** `Poll_Vote.Option_ID`
 
 **Indexes**
@@ -724,8 +768,6 @@ One vote per option and user.
 | 5 | `Created_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Option_ID`, `User_ID`
 
 **Indexes**
 
@@ -747,7 +789,6 @@ Recommended content per user and algorithm.
 | 5 | `Status` | `bit` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -770,7 +811,6 @@ Recommended users per user and algorithm.
 | 5 | `Status` | `bit` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -803,7 +843,6 @@ Moderation reports and resolution state.
 | 15 | `Update_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -820,7 +859,7 @@ Moderation reports and resolution state.
 
 ### dbo.Report_Type
 
-Lookup table for report reasons.
+Lookup table for report reasons and SLA deadlines.
 
 | # | Column | Type | Null | Default | Key |
 |---:|:---|:---|:---:|:---|:---:|
@@ -831,8 +870,6 @@ Lookup table for report reasons.
 | 5 | `Deadline_Duration` | `time(7)` | no | ('04:00:00') |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Name`
 **Referenced by:** `Report.Report_Type_ID`
 
 ### dbo.Request
@@ -848,7 +885,6 @@ Pending follow requests for private accounts.
 | 5 | `Request_Date` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -875,8 +911,6 @@ Per-user preferences (one row per user).
 | 10 | `Account_Deletion_Request` | `bit` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `User_ID`
 
 **Indexes**
 
@@ -902,7 +936,6 @@ Per-user preferences (one row per user).
 | 9 | `Created_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 **Referenced by:** `Story_View.Story_ID`
 
 **Indexes**
@@ -923,8 +956,6 @@ Per-viewer seen state for stories.
 | 4 | `Viewed_At` | `smalldatetime` | no | (getdate()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `Story_ID`, `Viewer_ID`
 
 **Indexes**
 
@@ -934,7 +965,7 @@ Per-viewer seen state for stories.
 
 ### dbo.User_Logs
 
-Login and account-security audit log.
+Login and account-security audit log with masked IP addresses.
 
 | # | Column | Type | Null | Default | Key |
 |---:|:---|:---|:---:|:---|:---:|
@@ -960,7 +991,6 @@ Login and account-security audit log.
 | 20 | `Security_Alerts` | `bit` | yes |  |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
 
 **Indexes**
 
@@ -984,8 +1014,6 @@ Pre-computed hybrid fan-out home feed entries per viewer.
 | 7 | `Created_At` | `datetime2(3)` | no | (sysutcdatetime()) |  |
 
 **Primary key:** `ID`
-**Identity:** `ID`
-**Unique columns:** `User_ID`, `Content_ID`
 
 **Indexes**
 
@@ -995,9 +1023,9 @@ Pre-computed hybrid fan-out home feed entries per viewer.
 | `IX_User_Timeline_Content` | nonclustered | no | `Content_ID` |  |  |
 | `IX_User_Timeline_Feed` | nonclustered | no | `User_ID`, `Created_At`, `ID` | `Content_ID`, `Author_User_ID`, `Rank_Score`, `Source` |  |
 
-## Relationships
+## Foreign Keys
 
-| Child table | Column | Parent table | Parent column | On delete | On update |
+| Child | Column | Parent | Parent Column | On Delete | On Update |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `AD` | `Target_Hashtag_Category_ID` | `Hashtag_Category` | `ID` | `no action` | `no action` |
 | `AD` | `Target_Language_ID` | `Language` | `ID` | `no action` | `no action` |
@@ -1076,41 +1104,3 @@ Pre-computed hybrid fan-out home feed entries per viewer.
 | `User_Timeline` | `Author_User_ID` | `Customer` | `ID` | `no action` | `no action` |
 | `User_Timeline` | `Content_ID` | `Content` | `ID` | `no action` | `no action` |
 | `User_Timeline` | `User_ID` | `Customer` | `ID` | `no action` | `no action` |
-
-## Known considerations
-
-1. **Password hashing.** `Customer.Password_Hash` is `varchar(255)` for Argon2id/bcrypt
-   hashes; the legacy demo seed rows still hold synthetic placeholder strings. Always hash
-   passwords in the application layer before calling `dbo.Create_User`.
-2. **Dynamic Data Masking (DDM).** `Customer.Email`, `Customer.Phone`, and
-   `User_Logs.IP_Address` are masked by default and `UNMASK` is denied to `smdb_reader`.
-   DDM is a presentation safeguard, not encryption at rest — pair with TDE or Always
-   Encrypted for regulated production workloads.
-3. **All foreign keys are `NO ACTION`.** Soft deletes (`Deleted_At` + `sp_Soft_Delete_Content`)
-   are preferred over hard deletes; physical purges must follow FK dependency order.
-4. **Collation.** Both SQL sources and reference `.bak` files use `Turkish_CI_AS`.
-5. **Data layer only.** This repository ships the SQL Server schema, views, stored
-   procedures, security roles, migrations, and verification suite — no HTTP API or worker.
-
-## Repairs and additions
-
-| Migration | Change |
-| :--- | :--- |
-| `000_migration_ledger.sql` | Adds `dbo.Schema_Migrations` |
-| `001_bookmarks.sql` | Adds `Bookmark_Collection`, `Bookmark` |
-| `002_stories.sql` | Adds `Story`, `Story_View` |
-| `003_polls.sql` | Adds `Poll`, `Poll_Option`, `Poll_Vote` |
-| `004_mentions.sql` | Adds `Mention` |
-| `005_media_variants.sql` | Adds `Media`, `Media_Variant` |
-| `006_indexes.sql` | Adds FK, feed, messaging and moderation indexes |
-| `007_fix_create_user.sql` | Repairs `dbo.Create_User` (location, transaction, errors) |
-| `008_fix_report_type_default.sql` | Replaces `96:00:00` with `04:00:00` |
-| `009_rename_identifiers.sql` | Fixes `Clikcs`, `Dailty_Content_Num`, `Operaeting_System`, `Recevier_User_ID` and the algorithm check value |
-| `010_phone_as_text.sql` | `Customer.Phone` becomes `varchar(20)` with a format check |
-| `011_location_natural_key.sql` | Replaces over-strict country/continent keys with natural keys |
-| `012_payment_token.sql` | Drops four `AD.Card_*` columns and adds `AD.Payment_Token` |
-| `013_widen_narrow_columns.sql` | Widens `Notification.ID` and counters to `int` |
-| `014_soft_deletes_and_audit_columns.sql` | Adds `Deleted_At`, `Updated_At`, `Row_Version` and filtered active-row indexes |
-| `015_password_hash_and_ddm.sql` | Renames/widens `Password_Hash` (`varchar(255)`) and adds DDM on Email/Phone/IP |
-| `016_views_and_atomic_procedures.sql` | Adds 5 read views and 5 transactional SPs (feed, like, follow, DM, soft delete) |
-| `017_feed_timeline_and_json_metadata.sql` | Adds `dbo.User_Timeline` hybrid feed table and `ISJSON` metadata columns |

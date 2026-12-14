@@ -46,5 +46,4 @@ mssql-scripter --connection-string "$CS" --script-create \
   --file-path 01_schema.sql --include-types Table --exclude-headers
 ```
 
-The original `.bak` files live in `database/backups/`. `basic-media.bak` is an incomplete
-media set (two families, one file) and cannot be restored; use these SQL scripts instead.
+The original restorable `.bak` files live in `database/backups/` (`advanced-media.bak`, `edu-media.bak`); use these SQL scripts as the maintained source.
